@@ -8,12 +8,18 @@ export interface QuestionType {
 }
 
 interface AssignmentState {
+  subject: string;
+  setSubject: (subject: string) => void;
+
+  gradeLevel: string;
+  setGradeLevel: (gradeLevel: string) => void;
+
   dueDate: string;
   setDueDate: (date: string) => void;
 
   questionTypes: QuestionType[];
   addQuestionType: () => void;
-  updateQuestionType: (id: string, field: keyof QuestionType, value: any) => void;
+  updateQuestionType: (id: string, field: "type" | "count" | "marks", value: string | number) => void;
   removeQuestionType: (id: string) => void;
 
   additionalInfo: string;
@@ -21,6 +27,7 @@ interface AssignmentState {
   
   isSubmitting: boolean;
   setIsSubmitting: (status: boolean) => void;
+  resetForm: () => void;
 }
 
 const defaultQuestionTypes: QuestionType[] = [
@@ -29,6 +36,12 @@ const defaultQuestionTypes: QuestionType[] = [
 ];
 
 export const useAssignmentStore = create<AssignmentState>((set) => ({
+  subject: "",
+  setSubject: (subject) => set({ subject }),
+
+  gradeLevel: "",
+  setGradeLevel: (gradeLevel) => set({ gradeLevel }),
+
   dueDate: "",
   setDueDate: (date) => set({ dueDate: date }),
 
@@ -67,5 +80,14 @@ export const useAssignmentStore = create<AssignmentState>((set) => ({
   setAdditionalInfo: (info) => set({ additionalInfo: info }),
   
   isSubmitting: false,
-  setIsSubmitting: (status) => set({ isSubmitting: status })
+  setIsSubmitting: (status) => set({ isSubmitting: status }),
+
+  resetForm: () => set({
+    subject: "",
+    gradeLevel: "",
+    dueDate: "",
+    questionTypes: defaultQuestionTypes,
+    additionalInfo: "",
+    isSubmitting: false
+  })
 }));

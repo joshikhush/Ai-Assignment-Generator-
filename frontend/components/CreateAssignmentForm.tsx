@@ -3,11 +3,18 @@ import React from "react";
 import { UploadCloud, Plus, X, ArrowRight, ArrowLeft, Loader2 } from "lucide-react";
 import { useAssignmentStore } from "@/store/useAssignmentStore";
 import { useRouter } from "next/navigation";
+import { API_URL } from "@/lib/api";
 
 export default function CreateAssignmentForm() {
   const router = useRouter();
 
+  const [formError, setFormError] = React.useState<string | null>(null);
+
   const {
+    subject,
+    setSubject,
+    gradeLevel,
+    setGradeLevel,
     dueDate,
     setDueDate,
     questionTypes,
@@ -20,16 +27,28 @@ export default function CreateAssignmentForm() {
     setIsSubmitting,
   } = useAssignmentStore();
 
+  // Reset isSubmitting when the page loads or the user navigates away
+  // This ensures the button is never stuck in the "Generating..." state!
+  React.useEffect(() => {
+    setIsSubmitting(false);
+    return () => setIsSubmitting(false);
+  }, [setIsSubmitting]);
+
   const totalQuestions = questionTypes.reduce((acc, q) => acc + q.count, 0);
   const totalMarks = questionTypes.reduce((acc, q) => acc + q.count * q.marks, 0);
 
   const handleNextSubmit = async () => {
+    setFormError(null);
+    if (!subject.trim()) {
+      setFormError("Please enter the Subject/Topic for your assignment.");
+      return;
+    }
     if (!dueDate) {
-      alert("Please select a Due Date for your assignment before proceeding.");
+      setFormError("Please select a Due Date for your assignment before proceeding.");
       return;
     }
     if (totalQuestions === 0 || totalMarks === 0) {
-      alert("Your assignment must contain at least 1 question and 1 mark.");
+      setFormError("Your assignment must contain at least 1 question and 1 mark.");
       return;
     }
 
@@ -37,20 +56,22 @@ export default function CreateAssignmentForm() {
 
     try {
       const payload = {
+        subject: subject.trim(),
+        gradeLevel: gradeLevel.trim(),
         dueDate,
         totalQuestions,
         totalMarks,
-        questionTypes,
+        questionTypes: questionTypes.map(({ type, count, marks }) => ({ type, count, marks })),
         additionalInfo,
       };
 
-      const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/assignments/create`, {
+      const response = await fetch(`${API_URL}/api/assignments/create`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
 
-      const data = await response.json();
+      const data = await response.json().catch(() => ({}));
 
       if (!response.ok || !data.success) {
         throw new Error(data.message || "Something went wrong. Please try again.");
@@ -58,8 +79,11 @@ export default function CreateAssignmentForm() {
 
       // Navigate to the result page where we wait for the AI to finish
       router.push(`/result/${data.assignmentId}`);
-    } catch (error: any) {
-      alert(`Error: ${error.message}`);
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : "Something went wrong.";
+      setFormError(
+        message === "Failed to fetch" ? "Could not reach the server. Please check your connection and try again." : message
+      );
       setIsSubmitting(false);
     }
   };
@@ -97,12 +121,47 @@ export default function CreateAssignmentForm() {
 
         {/* Form Fields */}
         <div className="space-y-6">
+          {/* Subject / Topic */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div className="sm:col-span-2">
+              <label htmlFor="subject" className="block text-sm font-semibold text-gray-900 mb-2">
+                Subject / Topic <span className="text-red-500">*</span>
+              </label>
+              <input
+                id="subject"
+                type="text"
+                required
+                maxLength={200}
+                value={subject}
+                onChange={(e) => setSubject(e.target.value)}
+                placeholder="e.g. Class 8 Science – Photosynthesis"
+                className="w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500/20"
+              />
+            </div>
+            <div>
+              <label htmlFor="gradeLevel" className="block text-sm font-semibold text-gray-900 mb-2">
+                Grade / Class <span className="text-gray-400 font-normal">(optional)</span>
+              </label>
+              <input
+                id="gradeLevel"
+                type="text"
+                maxLength={50}
+                value={gradeLevel}
+                onChange={(e) => setGradeLevel(e.target.value)}
+                placeholder="e.g. Class 8"
+                className="w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500/20"
+              />
+            </div>
+          </div>
+
           {/* Due Date */}
           <div>
-            <label className="block text-sm font-semibold text-gray-900 mb-2">Due Date</label>
+            <label htmlFor="dueDate" className="block text-sm font-semibold text-gray-900 mb-2">Due Date <span className="text-red-500">*</span></label>
             <div className="relative">
               <input
+                id="dueDate"
                 type="date"
+                min={new Date().toISOString().slice(0, 10)}
                 value={dueDate}
                 onChange={(e) => setDueDate(e.target.value)}
                 className="w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500/20"
@@ -188,6 +247,12 @@ export default function CreateAssignmentForm() {
             ></textarea>
           </div>
         </div>
+
+        {formError && (
+          <div role="alert" className="mt-8 p-4 bg-red-50 border border-red-200 rounded-xl text-sm text-red-700">
+            {formError}
+          </div>
+        )}
 
         {/* Footer Buttons */}
         <div className="flex justify-between items-center mt-10 pt-6">
