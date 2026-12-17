@@ -1,12 +1,16 @@
 import { Router } from 'express';
-import { createAssignment, getAssignmentStatus } from '../controllers/assignmentController';
+import { createAssignment, getAssignmentStatus, listAssignments } from '../controllers/assignmentController';
+import { handleUpload } from '../lib/upload';
 
 const router = Router();
 
-// Route: POST /api/assignments/create
-router.post('/create', createAssignment);
+// GET /api/assignments — list, newest first
+router.get('/', listAssignments);
 
-// Route: GET /api/assignments/:id/status
+// POST /api/assignments/create — JSON body, or multipart with "payload" (JSON) + optional "file"
+router.post('/create', handleUpload, createAssignment);
+
+// GET /api/assignments/:id/status
 router.get('/:id/status', getAssignmentStatus);
 
 export default router;

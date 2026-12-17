@@ -26,7 +26,12 @@ export interface GenerationJobData {
 }
 
 /** Calls Gemini, falling through the model list if one errors. Returns raw text. */
-const callGemini = async (prompt: string): Promise<string> => {
+type InlineFile = { mimeType: string; data: Buffer };
+
+const callGemini = async (prompt: string, attachment?: InlineFile): Promise<string> => {
+  const parts = attachment
+    ? [{ inlineData: { mimeType: attachment.mimeType, data: attachment.data.toString('base64') } }, { text: prompt }]
+    : [{ text: prompt }];
   let lastError: any;
   for (const modelName of MODELS) {
     try {
@@ -34,7 +39,7 @@ const callGemini = async (prompt: string): Promise<string> => {
         { model: modelName, generationConfig: { responseMimeType: 'application/json' } },
         { timeout: 90_000 }, // don't let a hung model block the job forever
       );
-      const result = await model.generateContent(prompt);
+      const result = await model.generateContent({ contents: [{ role: 'user', parts }] });
       const response = result.response;
       if (!response.candidates || response.candidates.length === 0) {
         throw new Error('Gemini returned no candidates (possible safety block)');
@@ -61,6 +66,10 @@ const parseAiJson = (text: string): unknown => {
   }
 };
 
+// .lean() returns BSON Binary for Buffer fields; unwrap it to the real bytes.
+const toBuffer = (raw: any): Buffer =>
+  Buffer.isBuffer(raw) ? raw : Buffer.from(raw?.buffer ?? raw);
+
 const notify = (assignmentId: string, event: string, payload: object) => {
   try {
     getIO().to(assignmentId).emit(event, { assignmentId, ...payload });
@@ -72,17 +81,29 @@ const notify = (assignmentId: string, event: string, payload: object) => {
 /** Generates, validates and saves one paper. Exported separately so it can be tested without Redis. */
 export const processGeneration = async (data: GenerationJobData): Promise<void> => {
     const assignmentId = String(data.assignmentId);
-    const { promptData } = data;
-    debugLog('[Worker] Job data:', JSON.stringify({ ...promptData, referenceText: promptData.referenceText ? `<${promptData.referenceText.length} chars>` : undefined }, null, 2));
+    debugLog('[Worker] Job data:', JSON.stringify(data.promptData, null, 2));
 
     try {
-      await Assignment.findByIdAndUpdate(assignmentId, { status: 'processing' });
+      const assignment = await Assignment.findByIdAndUpdate(assignmentId, { status: 'processing' }, { returnDocument: 'after' })
+        .select('+referenceText +referenceFile')
+        .lean();
+      if (!assignment) throw new Error('Assignment no longer exists.');
+
+      // Uploaded reference material lives in MongoDB, not in the Redis job.
+      const attachment = assignment.referenceFile?.data
+        ? { mimeType: assignment.referenceFile.mimeType, data: toBuffer(assignment.referenceFile.data) }
+        : undefined;
+      const promptData: PromptInput = {
+        ...data.promptData,
+        referenceText: assignment.referenceText || undefined,
+        hasAttachment: Boolean(attachment),
+      };
 
       let lastError = '';
       for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
         try {
           const prompt = buildPrompt(promptData, lastError || undefined);
-          const text = await callGemini(prompt);
+          const text = await callGemini(prompt, attachment);
           debugLog(`[Worker] 📄 Raw AI text (attempt ${attempt}):`, text);
 
           const check = validateGeneratedPaper(parseAiJson(text), promptData);

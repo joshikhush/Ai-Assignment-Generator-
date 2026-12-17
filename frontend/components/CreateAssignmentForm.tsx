@@ -1,14 +1,44 @@
 "use client";
 import React from "react";
-import { UploadCloud, Plus, X, ArrowRight, ArrowLeft, Loader2 } from "lucide-react";
+import { UploadCloud, Plus, X, ArrowRight, ArrowLeft, Loader2, FileText } from "lucide-react";
 import { useAssignmentStore } from "@/store/useAssignmentStore";
 import { useRouter } from "next/navigation";
 import { API_URL } from "@/lib/api";
+
+const MAX_FILE_BYTES = 10 * 1024 * 1024;
+const ACCEPTED_TYPES = ["application/pdf", "text/plain", "image/jpeg", "image/png", "image/webp"];
+
+const formatSize = (bytes: number) =>
+  bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 
 export default function CreateAssignmentForm() {
   const router = useRouter();
 
   const [formError, setFormError] = React.useState<string | null>(null);
+  const [file, setFile] = React.useState<File | null>(null);
+  const [isDragging, setIsDragging] = React.useState(false);
+  const fileInputRef = React.useRef<HTMLInputElement>(null);
+
+  const pickFile = (candidate: File | undefined | null) => {
+    if (!candidate) return;
+    const typeOk =
+      ACCEPTED_TYPES.includes(candidate.type) || /\.(pdf|txt|jpe?g|png|webp)$/i.test(candidate.name);
+    if (!typeOk) {
+      setFormError("Unsupported file type. Please choose a PDF, TXT, JPEG, PNG or WEBP file.");
+      return;
+    }
+    if (candidate.size > MAX_FILE_BYTES) {
+      setFormError("That file is larger than 10MB. Please choose a smaller file.");
+      return;
+    }
+    setFormError(null);
+    setFile(candidate);
+  };
+
+  const clearFile = () => {
+    setFile(null);
+    if (fileInputRef.current) fileInputRef.current.value = "";
+  };
 
   const {
     subject,
@@ -65,11 +95,12 @@ export default function CreateAssignmentForm() {
         additionalInfo,
       };
 
-      const response = await fetch(`${API_URL}/api/assignments/create`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
+      // Multipart so an optional reference file can travel with the fields.
+      const body = new FormData();
+      body.append("payload", JSON.stringify(payload));
+      if (file) body.append("file", file);
+
+      const response = await fetch(`${API_URL}/api/assignments/create`, { method: "POST", body });
 
       const data = await response.json().catch(() => ({}));
 
@@ -105,18 +136,62 @@ export default function CreateAssignmentForm() {
       <p className="text-gray-500 mb-8">Set up a new assignment for your students</p>
 
       {/* Main Form Card */}
-      <div className="bg-white rounded-3xl p-8 shadow-sm border border-gray-100">
+      <div className="bg-white rounded-3xl p-5 sm:p-8 shadow-sm border border-gray-100">
         <h3 className="text-xl font-bold mb-1">Assignment Details</h3>
         <p className="text-gray-500 text-sm mb-8">Basic information about your assignment.</p>
 
-        {/* Upload Area */}
-        <div className="border-2 border-dashed border-gray-200 rounded-2xl p-10 flex flex-col items-center justify-center text-center mb-8 hover:bg-gray-50 transition cursor-pointer">
-          <UploadCloud className="text-gray-400 mb-3" size={32} />
-          <p className="font-semibold text-gray-700 mb-1">Choose a file or drag &amp; drop it here</p>
-          <p className="text-xs text-gray-400 mb-4">JPEG, PNG, upto 10MB</p>
-          <button className="px-6 py-2 border border-gray-200 rounded-full text-sm font-medium hover:border-gray-300">
-            Browse File
-          </button>
+        {/* Upload Area: optional reference material (PDF/TXT text is extracted; images are read by the AI) */}
+        <div className="mb-8">
+          <input
+            ref={fileInputRef}
+            id="reference-file"
+            type="file"
+            accept=".pdf,.txt,.jpg,.jpeg,.png,.webp,application/pdf,text/plain,image/jpeg,image/png,image/webp"
+            className="sr-only"
+            onChange={(e) => pickFile(e.target.files?.[0])}
+          />
+          {file ? (
+            <div className="flex items-center gap-3 border border-gray-200 rounded-2xl p-4">
+              <div className="w-10 h-10 rounded-xl bg-orange-50 flex items-center justify-center shrink-0">
+                <FileText size={20} className="text-orange-500" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-semibold text-gray-900 truncate">{file.name}</p>
+                <p className="text-xs text-gray-500">{formatSize(file.size)} · will be used as reference material</p>
+              </div>
+              <button
+                type="button"
+                onClick={clearFile}
+                aria-label="Remove file"
+                className="p-2 text-gray-400 hover:text-red-500 rounded-full hover:bg-gray-50 transition"
+              >
+                <X size={18} />
+              </button>
+            </div>
+          ) : (
+            <label
+              htmlFor="reference-file"
+              onDragOver={(e) => {
+                e.preventDefault();
+                setIsDragging(true);
+              }}
+              onDragLeave={() => setIsDragging(false)}
+              onDrop={(e) => {
+                e.preventDefault();
+                setIsDragging(false);
+                pickFile(e.dataTransfer.files?.[0]);
+              }}
+              className={`border-2 border-dashed rounded-2xl p-8 sm:p-10 flex flex-col items-center justify-center text-center transition cursor-pointer
+                ${isDragging ? "border-orange-400 bg-orange-50" : "border-gray-200 hover:bg-gray-50"}`}
+            >
+              <UploadCloud className="text-gray-400 mb-3" size={32} />
+              <p className="font-semibold text-gray-700 mb-1">Choose a file or drag &amp; drop it here</p>
+              <p className="text-xs text-gray-400 mb-4">Optional reference material · PDF, TXT, JPEG, PNG, WEBP · up to 10MB</p>
+              <span className="px-6 py-2 border border-gray-200 rounded-full text-sm font-medium hover:border-gray-300">
+                Browse File
+              </span>
+            </label>
+          )}
         </div>
 
         {/* Form Fields */}
@@ -173,7 +248,7 @@ export default function CreateAssignmentForm() {
           <div>
             <div className="flex justify-between items-center mb-2">
               <label className="block text-sm font-semibold text-gray-900">Question Type</label>
-              <div className="flex gap-12 mr-16 text-sm font-medium text-gray-500">
+              <div className="hidden sm:flex gap-12 mr-16 text-sm font-medium text-gray-500">
                 <span>No. of Questions</span>
                 <span>Marks</span>
               </div>
@@ -181,9 +256,11 @@ export default function CreateAssignmentForm() {
 
             <div className="space-y-3 mb-4">
               {questionTypes.map((qt) => (
-                <div key={qt.id} className="flex items-center gap-4">
+                <div key={qt.id} className="flex flex-wrap sm:flex-nowrap items-center gap-2 sm:gap-4 pb-3 sm:pb-0 border-b sm:border-0 border-gray-100">
                   <button
+                    type="button"
                     onClick={() => removeQuestionType(qt.id)}
+                    aria-label="Remove question type"
                     className="p-2 text-gray-300 hover:text-red-500 transition-colors"
                   >
                     <X size={16} />
@@ -192,7 +269,8 @@ export default function CreateAssignmentForm() {
                   <select
                     value={qt.type}
                     onChange={(e) => updateQuestionType(qt.id, 'type', e.target.value)}
-                    className="flex-1 bg-gray-50 border border-gray-200 rounded-xl px-4 py-3 text-sm focus:outline-none"
+                    aria-label="Question type"
+                    className="flex-1 min-w-0 bg-gray-50 border border-gray-200 rounded-xl px-4 py-3 text-sm focus:outline-none"
                   >
                     <option value="Multiple Choice Questions">Multiple Choice Questions</option>
                     <option value="Short Questions">Short Questions</option>
@@ -200,20 +278,23 @@ export default function CreateAssignmentForm() {
                     <option value="Numerical Problems">Numerical Problems</option>
                   </select>
 
-                  <span className="text-gray-400">×</span>
+                  <span className="hidden sm:inline text-gray-400">×</span>
 
                   {/* Number of Questions Counter */}
+                  <span className="sm:hidden basis-full h-0" aria-hidden="true" />
+                  <span className="sm:hidden ml-10 text-xs text-gray-500">Questions</span>
                   <div className="w-24 flex items-center justify-between bg-gray-50 border border-gray-200 rounded-xl px-3 py-2">
-                    <button onClick={() => updateQuestionType(qt.id, 'count', qt.count - 1)} className="text-gray-400 hover:text-black font-bold px-1">−</button>
+                    <button type="button" aria-label="Fewer questions" onClick={() => updateQuestionType(qt.id, 'count', qt.count - 1)} className="text-gray-400 hover:text-black font-bold px-1">−</button>
                     <span className="font-medium text-sm">{qt.count}</span>
-                    <button onClick={() => updateQuestionType(qt.id, 'count', qt.count + 1)} className="text-gray-400 hover:text-black font-bold px-1">+</button>
+                    <button type="button" aria-label="More questions" onClick={() => updateQuestionType(qt.id, 'count', Math.min(qt.count + 1, 50))} className="text-gray-400 hover:text-black font-bold px-1">+</button>
                   </div>
 
                   {/* Marks Counter */}
+                  <span className="sm:hidden text-xs text-gray-500">Marks</span>
                   <div className="w-24 flex items-center justify-between bg-gray-50 border border-gray-200 rounded-xl px-3 py-2">
-                    <button onClick={() => updateQuestionType(qt.id, 'marks', qt.marks - 1)} className="text-gray-400 hover:text-black font-bold px-1">−</button>
+                    <button type="button" aria-label="Fewer marks" onClick={() => updateQuestionType(qt.id, 'marks', qt.marks - 1)} className="text-gray-400 hover:text-black font-bold px-1">−</button>
                     <span className="font-medium text-sm">{qt.marks}</span>
-                    <button onClick={() => updateQuestionType(qt.id, 'marks', qt.marks + 1)} className="text-gray-400 hover:text-black font-bold px-1">+</button>
+                    <button type="button" aria-label="More marks" onClick={() => updateQuestionType(qt.id, 'marks', Math.min(qt.marks + 1, 20))} className="text-gray-400 hover:text-black font-bold px-1">+</button>
                   </div>
                 </div>
               ))}
@@ -255,7 +336,7 @@ export default function CreateAssignmentForm() {
         )}
 
         {/* Footer Buttons */}
-        <div className="flex justify-between items-center mt-10 pt-6">
+        <div className="flex justify-between items-center gap-3 mt-10 pt-6">
           <button onClick={() => router.push('/')} className="flex items-center gap-2 px-6 py-3 border border-gray-200 rounded-full font-medium hover:bg-gray-50 transition">
             <ArrowLeft size={18} /> Previous
           </button>

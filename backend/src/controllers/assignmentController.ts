@@ -3,6 +3,7 @@ import mongoose from 'mongoose';
 import Assignment from '../models/Assignment';
 import { assignmentQueue } from '../lib/queue';
 import { validateAssignmentInput } from '../lib/validation';
+import { extractReference, UploadError, type ReferenceMaterial } from '../lib/upload';
 
 // If Redis is unreachable, BullMQ waits forever; fail the request instead.
 const QUEUE_TIMEOUT_MS = 10_000;
@@ -20,8 +21,27 @@ export const createAssignment = async (req: Request, res: Response): Promise<voi
   }
   const input = check.value;
 
+  let reference: ReferenceMaterial | undefined;
+  if (req.file) {
+    try {
+      reference = await extractReference(req.file);
+    } catch (err: any) {
+      const message = err instanceof UploadError ? err.message : 'Could not read the uploaded file.';
+      res.status(400).json({ success: false, message, errors: [message] });
+      return;
+    }
+  }
+
   try {
-    const saved = await new Assignment({ ...input, status: 'pending' }).save();
+    const saved = await new Assignment({
+      ...input,
+      status: 'pending',
+      ...(reference && {
+        referenceFileName: reference.fileName,
+        referenceText: reference.text,
+        referenceFile: reference.inline,
+      }),
+    }).save();
     const assignmentId = String(saved._id);
 
     try {
@@ -75,6 +95,40 @@ export const getAssignmentStatus = async (req: Request, res: Response): Promise<
     });
   } catch (error: any) {
     console.error('Error in getAssignmentStatus:', error?.message);
+    res.status(500).json({ success: false, message: 'Internal Server Error' });
+  }
+};
+
+/** GET /api/assignments — newest first, light fields only. */
+export const listAssignments = async (req: Request, res: Response): Promise<void> => {
+  const limit = Math.min(Math.max(Number(req.query.limit) || 50, 1), 100);
+  try {
+    const [assignments, total] = await Promise.all([
+      Assignment.find({})
+        .sort({ createdAt: -1 })
+        .limit(limit)
+        .select('subject gradeLevel dueDate status totalQuestions totalMarks referenceFileName createdAt')
+        .lean(),
+      Assignment.countDocuments({}),
+    ]);
+
+    res.status(200).json({
+      success: true,
+      total,
+      assignments: assignments.map((a) => ({
+        id: String(a._id),
+        subject: a.subject || 'Untitled assignment',
+        gradeLevel: a.gradeLevel,
+        dueDate: a.dueDate,
+        status: a.status,
+        totalQuestions: a.totalQuestions,
+        totalMarks: a.totalMarks,
+        referenceFileName: a.referenceFileName,
+        createdAt: a.createdAt,
+      })),
+    });
+  } catch (error: any) {
+    console.error('Error in listAssignments:', error?.message);
     res.status(500).json({ success: false, message: 'Internal Server Error' });
   }
 };

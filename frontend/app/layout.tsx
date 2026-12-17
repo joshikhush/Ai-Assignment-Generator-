@@ -28,12 +28,12 @@ export default function RootLayout({
       <body
         className={`${geistSans.variable} ${geistMono.variable} antialiased bg-[#f4f5f7]`}
       >
-        <div className="flex min-h-screen">
-          {/* Sidebar takes fixed width */}
+        <div className="min-h-screen">
+          {/* Fixed sidebar on md+, top bar + drawer below md */}
           <Sidebar />
-          
-          {/* Main Content takes the remaining space */}
-          <main className="flex-1 ml-[280px] p-8">
+
+          {/* Main content: offset by the sidebar only on md+ screens, and never when printing */}
+          <main className="min-w-0 p-4 sm:p-6 md:ml-[288px] md:p-8 print:m-0 print:p-0">
             {children}
           </main>
         </div>

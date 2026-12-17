@@ -18,6 +18,9 @@ export interface IAssignment extends Document {
   totalQuestions: number;
   status: AssignmentStatus;
   generatedPaper: any; // AI JSON output, or { error } when generation failed
+  referenceFileName: string;
+  referenceText?: string;
+  referenceFile?: { mimeType: string; data: Buffer };
   createdAt: Date;
 }
 
@@ -45,6 +48,15 @@ const AssignmentSchema: Schema = new Schema({
   },
 
   generatedPaper: { type: Schema.Types.Mixed, default: null },
+
+  // Optional uploaded reference material. The heavy fields are excluded from
+  // queries by default and only loaded by the worker.
+  referenceFileName: { type: String, default: '' },
+  referenceText: { type: String, select: false },
+  referenceFile: {
+    type: new Schema({ mimeType: String, data: Buffer }, { _id: false }),
+    select: false,
+  },
 
   createdAt: { type: Date, default: Date.now },
 });

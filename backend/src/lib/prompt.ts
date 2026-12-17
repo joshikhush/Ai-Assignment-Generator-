@@ -8,7 +8,9 @@ export interface PromptInput {
   additionalInfo?: string;
   totalQuestions: number;
   totalMarks: number;
-  referenceText?: string;
+  referenceText?: string | undefined;
+  /** True when a reference file (image / scanned PDF) is attached to the request. */
+  hasAttachment?: boolean;
 }
 
 // Keeps the prompt within a sensible size when a long document is uploaded.
@@ -36,6 +38,10 @@ export const buildPrompt = (input: PromptInput, previousError?: string): string 
     '',
     `The paper must contain exactly ${input.totalQuestions} questions and the marks must add up to exactly ${input.totalMarks}.`,
   ];
+
+  if (input.hasAttachment) {
+    lines.push('', 'Base the questions on the attached reference file supplied by the teacher.');
+  }
 
   if (input.referenceText) {
     lines.push(
