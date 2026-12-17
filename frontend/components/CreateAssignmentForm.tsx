@@ -281,20 +281,22 @@ export default function CreateAssignmentForm() {
                   <span className="hidden sm:inline text-gray-400">×</span>
 
                   {/* Number of Questions Counter */}
-                  <span className="sm:hidden basis-full h-0" aria-hidden="true" />
-                  <span className="sm:hidden ml-10 text-xs text-gray-500">Questions</span>
-                  <div className="w-24 flex items-center justify-between bg-gray-50 border border-gray-200 rounded-xl px-3 py-2">
-                    <button type="button" aria-label="Fewer questions" onClick={() => updateQuestionType(qt.id, 'count', qt.count - 1)} className="text-gray-400 hover:text-black font-bold px-1">−</button>
-                    <span className="font-medium text-sm">{qt.count}</span>
-                    <button type="button" aria-label="More questions" onClick={() => updateQuestionType(qt.id, 'count', Math.min(qt.count + 1, 50))} className="text-gray-400 hover:text-black font-bold px-1">+</button>
-                  </div>
+                  {/* Counters: share one line under the dropdown on phones */}
+                  <div className="flex w-full sm:w-auto items-center justify-end gap-2 sm:gap-4">
+                    <span className="sm:hidden text-xs text-gray-500">Questions</span>
+                    <div className="w-[84px] sm:w-24 shrink-0 flex items-center justify-between bg-gray-50 border border-gray-200 rounded-xl px-3 py-2">
+                      <button type="button" aria-label="Fewer questions" onClick={() => updateQuestionType(qt.id, 'count', qt.count - 1)} className="text-gray-400 hover:text-black font-bold px-1">−</button>
+                      <span className="font-medium text-sm">{qt.count}</span>
+                      <button type="button" aria-label="More questions" onClick={() => updateQuestionType(qt.id, 'count', Math.min(qt.count + 1, 50))} className="text-gray-400 hover:text-black font-bold px-1">+</button>
+                    </div>
 
-                  {/* Marks Counter */}
-                  <span className="sm:hidden text-xs text-gray-500">Marks</span>
-                  <div className="w-24 flex items-center justify-between bg-gray-50 border border-gray-200 rounded-xl px-3 py-2">
-                    <button type="button" aria-label="Fewer marks" onClick={() => updateQuestionType(qt.id, 'marks', qt.marks - 1)} className="text-gray-400 hover:text-black font-bold px-1">−</button>
-                    <span className="font-medium text-sm">{qt.marks}</span>
-                    <button type="button" aria-label="More marks" onClick={() => updateQuestionType(qt.id, 'marks', Math.min(qt.marks + 1, 20))} className="text-gray-400 hover:text-black font-bold px-1">+</button>
+                    {/* Marks Counter */}
+                    <span className="sm:hidden ml-1 text-xs text-gray-500">Marks</span>
+                    <div className="w-[84px] sm:w-24 shrink-0 flex items-center justify-between bg-gray-50 border border-gray-200 rounded-xl px-3 py-2">
+                      <button type="button" aria-label="Fewer marks" onClick={() => updateQuestionType(qt.id, 'marks', qt.marks - 1)} className="text-gray-400 hover:text-black font-bold px-1">−</button>
+                      <span className="font-medium text-sm">{qt.marks}</span>
+                      <button type="button" aria-label="More marks" onClick={() => updateQuestionType(qt.id, 'marks', Math.min(qt.marks + 1, 20))} className="text-gray-400 hover:text-black font-bold px-1">+</button>
+                    </div>
                   </div>
                 </div>
               ))}
