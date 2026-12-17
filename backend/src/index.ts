@@ -24,6 +24,12 @@ const PORT = process.env.PORT || 5000;
 app.use(cors()); // Allows our Next.js frontend to talk to this backend without security blocks
 app.use(express.json()); // Tells Express to parse incoming JSON data from our Create Form
 
+// Request Logger (Diagnostic)
+app.use((req, res, next) => {
+  console.log(`[Backend] 📥 Incoming Request: ${req.method} ${req.url}`);
+  next();
+});
+
 // Base Route (Just to check if the server is alive)
 app.get('/', (req, res) => {
   res.send('VedaAI Backend is running!');

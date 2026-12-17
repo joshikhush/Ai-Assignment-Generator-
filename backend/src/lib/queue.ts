@@ -14,10 +14,16 @@ const connection: ConnectionOptions = {
   username: redisUrl.username || undefined,
   tls: redisUrl.protocol === 'rediss:' ? { rejectUnauthorized: false } : undefined,
   maxRetriesPerRequest: null,
+  family: 4, // Add this line! Fixes hanging Redis connections on Node >= 18 by forcing IPv4
+  keepAlive: 10000, // Important for Upstash: Keeps idle connections alive to prevent ECONNRESET
 };
 
 export const assignmentQueue = new Queue('assignment-generation', {
   connection,
+});
+
+assignmentQueue.on('error', (err) => {
+  console.error('❌ [Queue Error] BullMQ Queue encountered an error:', err);
 });
 
 console.log('✅ BullMQ Queue Initialized');
