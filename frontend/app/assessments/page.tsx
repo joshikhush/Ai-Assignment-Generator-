@@ -59,9 +59,9 @@ export default function AssessmentsPage() {
       try {
         const res = await fetch(`${API_URL}/api/assignments?limit=100`);
         if (!res.ok) throw new Error();
-        const data = await res.json();
+        const data = await res.json().catch(() => null);
         if (cancelled) return;
-        const list: AssignmentSummary[] = Array.isArray(data.assignments) ? data.assignments : [];
+        const list: AssignmentSummary[] = Array.isArray(data?.assignments) ? data.assignments : [];
         setAssignments(list);
         setError(null);
         if (list.some((a) => a.status === "pending" || a.status === "processing")) timer = setTimeout(load, 5000);

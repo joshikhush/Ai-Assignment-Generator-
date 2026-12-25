@@ -63,12 +63,12 @@ export default function Dashboard() {
         ]);
         if (cancelled) return;
         if (statsRes.ok) {
-          const data = await statsRes.json();
-          setStats(data.stats);
+          const data = await statsRes.json().catch(() => null);
+          if (data?.stats) setStats(data.stats);
         }
         if (listRes.ok) {
-          const data = await listRes.json();
-          setRecent(data.assignments ?? []);
+          const data = await listRes.json().catch(() => null);
+          setRecent(Array.isArray(data?.assignments) ? data.assignments : []);
         }
       } catch { /* network error, show empty state */ }
       if (!cancelled) setLoading(false);
