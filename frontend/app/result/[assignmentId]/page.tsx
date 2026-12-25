@@ -3,12 +3,11 @@ import { useEffect, useState } from "react";
 import { flushSync } from "react-dom";
 import { useParams, useRouter } from "next/navigation";
 import { io } from "socket.io-client";
-import { CheckCircle, Loader2, ArrowLeft, AlertCircle, Printer, KeyRound } from "lucide-react";
+import { CheckCircle, Loader2, ArrowLeft, AlertCircle, Printer, KeyRound, Plus } from "lucide-react";
 import { useAssignmentStore } from "@/store/useAssignmentStore";
 import { API_URL, parsePaper, type Question } from "@/lib/api";
 
-const BAD_SHAPE_MESSAGE =
-  "The generated paper came back in an unexpected format, so it can't be displayed. Please try creating it again.";
+const BAD_SHAPE_MESSAGE = "The generated paper came back in an unexpected format. Please try creating it again.";
 
 interface PaperMeta {
   subject?: string;
@@ -27,139 +26,115 @@ export default function ResultPage() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [questions, setQuestions] = useState<Question[]>([]);
   const [meta, setMeta] = useState<PaperMeta>({});
-  // Which version the next print shows. Only affects print styles, not the screen.
   const [printMode, setPrintMode] = useState<"student" | "answers">("answers");
 
   const handlePrint = (mode: "student" | "answers") => {
-    flushSync(() => setPrintMode(mode)); // apply print classes before the dialog opens
+    flushSync(() => setPrintMode(mode));
     window.print();
   };
 
   useEffect(() => {
     if (!assignmentId) return;
-
-    let isDone = false; // Stops socket + polling from both handling the result
+    let isDone = false;
 
     const finishWithPaper = (raw: unknown) => {
       if (isDone) return;
       isDone = true;
       cleanup();
       const parsed = parsePaper(raw);
-      if (parsed) {
-        setQuestions(parsed);
-        setStatus("completed");
-      } else {
-        setErrorMessage(BAD_SHAPE_MESSAGE);
-        setStatus("failed");
-      }
+      if (parsed) { setQuestions(parsed); setStatus("completed"); }
+      else { setErrorMessage(BAD_SHAPE_MESSAGE); setStatus("failed"); }
     };
 
     const finishWithError = (message?: string) => {
       if (isDone) return;
       isDone = true;
       cleanup();
-      setErrorMessage(message || "Generation failed without a specific error.");
+      setErrorMessage(message || "Generation failed.");
       setStatus("failed");
     };
 
-    // ── 1. WebSocket listener (fastest path) ────────────────────────────────
     const socket = io(API_URL, { transports: ["websocket", "polling"] });
-    // (Re)join the room on every connect so a reconnect doesn't lose updates.
     socket.on("connect", () => socket.emit("join-assignment", assignmentId));
     socket.on("assignment-completed", (data: { generatedPaper?: unknown }) => finishWithPaper(data?.generatedPaper));
     socket.on("assignment:failed", (data: { error?: string }) => finishWithError(data?.error));
 
-    // ── 2. Polling fallback (covers events sent before we joined the room) ──
     const poll = async () => {
       if (isDone) return;
       try {
         const res = await fetch(`${API_URL}/api/assignments/${assignmentId}/status`);
-        if (res.status === 404) return finishWithError("This assignment could not be found.");
+        if (res.status === 404) return finishWithError("Assignment not found.");
         if (!res.ok) return;
         const data = await res.json();
         setMeta({ subject: data.subject, dueDate: data.dueDate, totalMarks: data.totalMarks, totalQuestions: data.totalQuestions });
         if (data.status === "completed") finishWithPaper(data.generatedPaper);
         else if (data.status === "failed") finishWithError(data.generatedPaper?.error);
-      } catch {
-        // Network blip: try again on the next tick
-      }
+      } catch { /* retry next tick */ }
     };
-    poll(); // Check immediately so revisiting a finished assignment is instant
+    poll();
     const pollInterval = setInterval(poll, 3000);
 
-    function cleanup() {
-      clearInterval(pollInterval);
-      socket.disconnect();
-    }
-
-    return () => {
-      isDone = true;
-      cleanup();
-    };
+    function cleanup() { clearInterval(pollInterval); socket.disconnect(); }
+    return () => { isDone = true; cleanup(); };
   }, [assignmentId]);
 
-  const handleCreateAnother = () => {
-    resetForm();
-    router.push("/create");
-  };
+  const handleCreateAnother = () => { resetForm(); router.push("/create"); };
 
   return (
-    <div className="max-w-4xl mx-auto py-6 sm:py-10 sm:px-4 print:p-0 print:max-w-none">
+    <div className="max-w-4xl mx-auto print:max-w-none print:p-0">
       {/* Header */}
-      <div className="flex items-center gap-3 mb-8 print:hidden">
-        <button onClick={() => router.push("/")} aria-label="Back to assignments" className="p-2 hover:bg-gray-200 rounded-full transition">
-          <ArrowLeft size={20} />
+      <div className="flex items-center gap-3 mb-6 no-print">
+        <button onClick={() => router.push("/assessments")} className="p-2 rounded-lg hover:bg-surface-hover transition">
+          <ArrowLeft size={18} />
         </button>
-        <h1 className="text-xl font-bold">Generated Assignment</h1>
+        <h1 className="text-xl font-semibold text-text">Assessment Result</h1>
       </div>
 
-      {/* Waiting State */}
+      {/* Waiting */}
       {status === "waiting" && (
-        <div className="flex flex-col items-center justify-center min-h-[50vh] gap-6 text-center">
-          <div className="w-20 h-20 rounded-full bg-orange-50 flex items-center justify-center">
-            <Loader2 size={40} className="text-orange-500 animate-spin" />
+        <div className="card p-10 sm:p-16 flex flex-col items-center text-center">
+          <div className="w-16 h-16 rounded-2xl bg-primary-light flex items-center justify-center mb-5">
+            <Loader2 size={28} className="text-primary animate-spin" />
           </div>
-          <h2 className="text-2xl font-bold text-gray-800">AI is generating your paper...</h2>
-          <p className="text-gray-500 max-w-md">
-            Our AI is crafting your assignment right now. This usually takes 10–30 seconds.
-            This page will automatically update when it&apos;s ready!
+          <h2 className="text-lg font-semibold text-text mb-2">Generating your assessment...</h2>
+          <p className="text-sm text-text-muted max-w-md">
+            AI is crafting your questions. This usually takes 10–30 seconds. The page updates automatically.
           </p>
-          <div className="flex gap-2 mt-2">
-            <span className="w-2 h-2 rounded-full bg-orange-400 animate-bounce" style={{ animationDelay: "0ms" }} />
-            <span className="w-2 h-2 rounded-full bg-orange-400 animate-bounce" style={{ animationDelay: "150ms" }} />
-            <span className="w-2 h-2 rounded-full bg-orange-400 animate-bounce" style={{ animationDelay: "300ms" }} />
+          <div className="flex gap-1.5 mt-5">
+            <span className="w-1.5 h-1.5 rounded-full bg-primary animate-bounce" style={{ animationDelay: "0ms" }} />
+            <span className="w-1.5 h-1.5 rounded-full bg-primary animate-bounce" style={{ animationDelay: "150ms" }} />
+            <span className="w-1.5 h-1.5 rounded-full bg-primary animate-bounce" style={{ animationDelay: "300ms" }} />
           </div>
         </div>
       )}
 
-      {/* Failed State */}
+      {/* Failed */}
       {status === "failed" && (
-        <div className="flex flex-col items-center justify-center min-h-[50vh] gap-4 text-center">
-          <AlertCircle size={56} className="text-red-400" />
-          <h2 className="text-2xl font-bold text-gray-800">Generation Failed</h2>
-
-          <div className="text-red-700 bg-red-50 p-4 rounded-xl border border-red-200 max-w-xl text-sm break-words text-left overflow-y-auto max-h-48 whitespace-pre-wrap">
-            {errorMessage || "Something went wrong while generating your assignment. Please try again."}
+        <div className="card p-10 sm:p-16 flex flex-col items-center text-center">
+          <div className="w-16 h-16 rounded-2xl bg-error-light flex items-center justify-center mb-5">
+            <AlertCircle size={28} className="text-error" />
           </div>
-
-          <button onClick={handleCreateAnother} className="mt-4 px-6 py-3 bg-black text-white rounded-full font-medium hover:bg-gray-800 transition">
-            Try Again
-          </button>
+          <h2 className="text-lg font-semibold text-text mb-2">Generation Failed</h2>
+          <div className="text-sm text-error bg-error-light p-3 rounded-lg border border-red-200 max-w-xl text-left break-words whitespace-pre-wrap max-h-40 overflow-y-auto mb-5">
+            {errorMessage || "Something went wrong. Please try again."}
+          </div>
+          <button onClick={handleCreateAnother} className="btn-primary">Try Again</button>
         </div>
       )}
 
-      {/* Completed State */}
+      {/* Completed */}
       {status === "completed" && (
         <div>
-          <div className="flex items-center gap-3 mb-6 p-4 bg-green-50 border border-green-200 rounded-2xl print:hidden">
-            <CheckCircle size={24} className="text-green-500" />
-            <p className="font-semibold text-green-800">Your assignment paper is ready!</p>
+          {/* Success banner */}
+          <div className="flex items-center gap-3 p-3.5 bg-success-light border border-emerald-200 rounded-lg mb-6 no-print">
+            <CheckCircle size={18} className="text-success shrink-0" />
+            <p className="text-sm font-medium text-emerald-800">Your assessment is ready!</p>
           </div>
 
-          {/* Paper header (screen and print) */}
-          <div className="mb-6 pb-4 border-b border-gray-200">
-            <h2 className="text-2xl font-bold text-gray-900">{meta.subject || "Question Paper"}</h2>
-            <div className="mt-1 flex flex-wrap gap-x-6 gap-y-1 text-sm text-gray-600">
+          {/* Paper header */}
+          <div className="mb-6 pb-4 border-b border-border">
+            <h2 className="text-xl font-semibold text-text">{meta.subject || "Question Paper"}</h2>
+            <div className="mt-1 flex flex-wrap gap-x-5 gap-y-1 text-sm text-text-secondary">
               {meta.dueDate && <span>Due: {meta.dueDate}</span>}
               <span>Questions: {questions.length}</span>
               <span>Total marks: {meta.totalMarks ?? questions.reduce((sum, q) => sum + q.marks, 0)}</span>
@@ -173,60 +148,54 @@ export default function ResultPage() {
             )}
           </div>
 
-          <div className="space-y-4 print:space-y-3">
+          {/* Questions */}
+          <div className="space-y-3 print:space-y-2">
             {questions.map((q, index) => (
-              <div key={index} className="bg-white rounded-2xl p-4 sm:p-6 shadow-sm border border-gray-100 print:shadow-none print:border-0 print:rounded-none print:p-0 print:pb-3 print:break-inside-avoid">
-                <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 mb-3">
-                  <div className="flex items-start gap-3">
-                    <span className="font-bold text-gray-400 text-sm mt-0.5">Q{index + 1}.</span>
-                    <p className="font-semibold text-gray-900">{q.question}</p>
+              <div key={index} className="card p-4 sm:p-5 print:shadow-none print:border-0 print:rounded-none print:p-0 print:pb-3 print:break-inside-avoid">
+                <div className="flex items-start justify-between gap-3 mb-2">
+                  <div className="flex items-start gap-2.5">
+                    <span className="text-xs font-semibold text-text-muted mt-0.5 shrink-0">Q{index + 1}.</span>
+                    <p className="text-sm font-medium text-text">{q.question}</p>
                   </div>
-                  <div className="flex gap-2 flex-shrink-0">
-                    <span className="text-xs font-medium bg-orange-100 text-orange-700 px-2 py-1 rounded-full print:hidden">{q.type}</span>
-                    <span className="text-xs font-medium bg-gray-100 text-gray-700 px-2 py-1 rounded-full">{q.marks} mark{q.marks !== 1 ? "s" : ""}</span>
+                  <div className="flex gap-1.5 shrink-0">
+                    <span className="badge bg-primary-light text-primary no-print">{q.type}</span>
+                    <span className="badge bg-bg text-text-secondary">{q.marks}M</span>
                   </div>
                 </div>
 
-                {/* MCQ Options */}
                 {q.options && q.options.length > 0 && (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-3 ml-6">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 mb-2 ml-6">
                     {q.options.map((opt, i) => (
-                      <div key={i} className="flex items-center gap-2 p-2 bg-gray-50 rounded-lg text-sm">
-                        <span className="w-5 h-5 shrink-0 rounded-full bg-gray-200 flex items-center justify-center text-xs font-bold text-gray-600">
+                      <div key={i} className="flex items-center gap-2 p-2 bg-bg rounded-md text-sm">
+                        <span className="w-5 h-5 shrink-0 rounded-full bg-border flex items-center justify-center text-[10px] font-semibold text-text-secondary">
                           {String.fromCharCode(65 + i)}
                         </span>
-                        {opt}
+                        <span className="text-text-secondary">{opt}</span>
                       </div>
                     ))}
                   </div>
                 )}
 
-                {/* Answer */}
                 {q.answer && (
-                  <div className={`ml-6 mt-3 p-3 bg-green-50 border border-green-100 rounded-xl ${printMode === "student" ? "print:hidden" : ""}`}>
-                    <p className="text-xs font-semibold text-green-700 mb-1">Answer</p>
-                    <p className="text-sm text-green-900">{q.answer}</p>
+                  <div className={`ml-6 mt-2 p-2.5 bg-success-light border border-emerald-100 rounded-md ${printMode === "student" ? "print:hidden" : ""}`}>
+                    <p className="text-[10px] font-semibold text-emerald-700 uppercase tracking-wide mb-0.5">Answer</p>
+                    <p className="text-sm text-emerald-900">{q.answer}</p>
                   </div>
                 )}
               </div>
             ))}
           </div>
 
-          <div className="mt-8 flex flex-wrap gap-3 print:hidden">
-            <button onClick={handleCreateAnother} className="px-6 py-3 border border-gray-200 rounded-full font-medium hover:bg-gray-50 transition">
-              Create Another
+          {/* Actions */}
+          <div className="mt-6 flex flex-wrap gap-3 no-print pb-4">
+            <button onClick={handleCreateAnother} className="btn-secondary inline-flex items-center gap-2">
+              <Plus size={16} /> Create Another
             </button>
-            <button
-              onClick={() => handlePrint("student")}
-              className="flex items-center gap-2 px-6 py-3 bg-black text-white rounded-full font-medium hover:bg-gray-800 transition"
-            >
-              <Printer size={18} /> Print Student Copy
+            <button onClick={() => handlePrint("student")} className="btn-primary inline-flex items-center gap-2">
+              <Printer size={16} /> Print Student Copy
             </button>
-            <button
-              onClick={() => handlePrint("answers")}
-              className="flex items-center gap-2 px-6 py-3 border border-black rounded-full font-medium hover:bg-gray-50 transition"
-            >
-              <KeyRound size={18} /> Print with Answer Key
+            <button onClick={() => handlePrint("answers")} className="btn-secondary inline-flex items-center gap-2">
+              <KeyRound size={16} /> Print Answer Key
             </button>
           </div>
         </div>

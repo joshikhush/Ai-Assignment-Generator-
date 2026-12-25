@@ -1,8 +1,29 @@
 "use client";
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { AlertCircle, CalendarDays, ChevronRight, FileText, Loader2, Paperclip, Plus, Trash2 } from "lucide-react";
+import {
+  FileText,
+  CheckCircle,
+  Clock,
+  PenLine,
+  Plus,
+  BookOpen,
+  Upload,
+  LayoutTemplate,
+  CalendarDays,
+  ArrowRight,
+  Loader2,
+  TrendingUp,
+} from "lucide-react";
 import { API_URL } from "@/lib/api";
+import { APP_NAME } from "@/lib/config";
+
+interface Stats {
+  total: number;
+  completed: number;
+  upcoming: number;
+  drafts: number;
+}
 
 interface AssignmentSummary {
   id: string;
@@ -12,163 +33,162 @@ interface AssignmentSummary {
   status: "pending" | "processing" | "completed" | "failed";
   totalQuestions: number;
   totalMarks: number;
-  referenceFileName?: string;
   createdAt: string;
 }
 
-const STATUS_STYLES: Record<AssignmentSummary["status"], { label: string; className: string }> = {
-  pending: { label: "Queued", className: "bg-gray-100 text-gray-700" },
-  processing: { label: "Generating", className: "bg-orange-100 text-orange-700" },
-  completed: { label: "Ready", className: "bg-green-100 text-green-700" },
-  failed: { label: "Failed", className: "bg-red-100 text-red-700" },
+const STATUS_MAP: Record<string, { label: string; className: string }> = {
+  pending: { label: "Queued", className: "bg-warning-light text-amber-700" },
+  processing: { label: "Generating", className: "bg-primary-light text-primary" },
+  completed: { label: "Ready", className: "bg-success-light text-emerald-700" },
+  failed: { label: "Failed", className: "bg-error-light text-error" },
 };
 
 const formatDate = (value: string) => {
-  // Due dates are plain YYYY-MM-DD strings; parse as local dates so they don't shift a day.
   const d = /^\d{4}-\d{2}-\d{2}$/.test(value) ? new Date(`${value}T00:00:00`) : new Date(value);
-  return Number.isNaN(d.getTime()) ? value : d.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+  return Number.isNaN(d.getTime()) ? value : d.toLocaleDateString(undefined, { day: "numeric", month: "short" });
 };
 
-export default function Home() {
-  const [assignments, setAssignments] = useState<AssignmentSummary[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [deleting, setDeleting] = useState<string | null>(null);
-
-  const handleDelete = async (id: string, subject: string) => {
-    if (!confirm(`Delete "${subject}"? This cannot be undone.`)) return;
-    setDeleting(id);
-    try {
-      const res = await fetch(`${API_URL}/api/assignments/${id}`, { method: "DELETE" });
-      if (!res.ok) throw new Error();
-      setAssignments((prev) => prev?.filter((a) => a.id !== id) ?? null);
-    } catch {
-      alert("Could not delete the assignment. Please try again.");
-    } finally {
-      setDeleting(null);
-    }
-  };
+export default function Dashboard() {
+  const [stats, setStats] = useState<Stats | null>(null);
+  const [recent, setRecent] = useState<AssignmentSummary[] | null>(null);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     let cancelled = false;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-
     const load = async () => {
       try {
-        const res = await fetch(`${API_URL}/api/assignments`);
-        if (!res.ok) throw new Error();
-        const data = await res.json();
+        const [statsRes, listRes] = await Promise.all([
+          fetch(`${API_URL}/api/assignments/stats`),
+          fetch(`${API_URL}/api/assignments?limit=5`),
+        ]);
         if (cancelled) return;
-        const list: AssignmentSummary[] = Array.isArray(data.assignments) ? data.assignments : [];
-        setAssignments(list);
-        setError(null);
-        // Keep refreshing while any paper is still being generated.
-        if (list.some((a) => a.status === "pending" || a.status === "processing")) timer = setTimeout(load, 5000);
-      } catch {
-        if (!cancelled) setError("Could not load your assignments. Please check your connection and refresh.");
-      }
+        if (statsRes.ok) {
+          const data = await statsRes.json();
+          setStats(data.stats);
+        }
+        if (listRes.ok) {
+          const data = await listRes.json();
+          setRecent(data.assignments ?? []);
+        }
+      } catch { /* network error, show empty state */ }
+      if (!cancelled) setLoading(false);
     };
-
     load();
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-    };
+    return () => { cancelled = true; };
   }, []);
 
-  if (error && !assignments) {
+  if (loading) {
     return (
-      <div className="flex flex-col items-center justify-center min-h-[60vh] gap-3 text-center">
-        <AlertCircle size={40} className="text-red-400" />
-        <p className="text-gray-700 max-w-md">{error}</p>
-      </div>
-    );
-  }
-
-  if (!assignments) {
-    return (
-      <div className="flex items-center justify-center min-h-[60vh] text-gray-400" role="status">
-        <Loader2 className="animate-spin mr-2" size={20} /> Loading assignments…
-      </div>
-    );
-  }
-
-  if (assignments.length === 0) {
-    return (
-      <div className="flex flex-col items-center justify-center min-h-[80vh] px-4">
-        <div className="w-40 h-40 sm:w-48 sm:h-48 bg-gray-200 rounded-full flex items-center justify-center mb-6">
-          <FileText size={56} className="text-gray-400" />
-        </div>
-        <h2 className="text-2xl font-bold mb-2">No assignments yet</h2>
-        <p className="text-gray-500 text-center max-w-md mb-8">
-          Create your first assignment to generate a question paper with AI. Choose question types and marks, add
-          reference material, and print student or answer-key copies.
-        </p>
-        <Link href="/create" className="bg-black text-white px-6 py-3 rounded-full font-medium hover:bg-gray-800 transition">
-          + Create Your First Assignment
-        </Link>
+      <div className="flex items-center justify-center min-h-[60vh] text-text-muted">
+        <Loader2 className="animate-spin mr-2" size={20} /> Loading dashboard...
       </div>
     );
   }
 
   return (
-    <div className="max-w-4xl mx-auto">
-      <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
-        <div>
-          <h1 className="text-2xl font-bold">Assignments</h1>
-          <p className="text-gray-500 text-sm">Newest first</p>
-        </div>
-        <Link
-          href="/create"
-          className="flex items-center gap-2 bg-black text-white px-5 py-2.5 rounded-full text-sm font-medium hover:bg-gray-800 transition"
-        >
-          <Plus size={16} /> New Assignment
-        </Link>
+    <div className="max-w-6xl mx-auto space-y-8">
+      {/* Welcome */}
+      <div>
+        <h1 className="text-2xl font-semibold text-text">Welcome to {APP_NAME}</h1>
+        <p className="text-text-secondary text-sm mt-1">Create smarter assessments. Teach better.</p>
       </div>
 
-      <ul className="space-y-3">
-        {assignments.map((a) => {
-          const status = STATUS_STYLES[a.status] ?? STATUS_STYLES.pending;
-          return (
-            <li key={a.id} className="relative group">
-              <Link
-                href={`/result/${a.id}`}
-                className="flex items-center gap-4 bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-gray-100 hover:border-gray-200 hover:shadow transition"
-              >
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2 mb-1">
-                    <p className="font-semibold text-gray-900 truncate">{a.subject}</p>
-                    {a.gradeLevel && <span className="text-xs text-gray-500">· {a.gradeLevel}</span>}
+      {/* Stats */}
+      {stats && (
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <StatCard icon={FileText} label="Total Assessments" value={stats.total} color="text-primary" bg="bg-primary-light" />
+          <StatCard icon={CheckCircle} label="Completed" value={stats.completed} color="text-emerald-600" bg="bg-success-light" />
+          <StatCard icon={CalendarDays} label="Upcoming" value={stats.upcoming} color="text-amber-600" bg="bg-warning-light" />
+          <StatCard icon={TrendingUp} label="In Progress" value={stats.drafts} color="text-primary" bg="bg-primary-light" />
+        </div>
+      )}
+
+      {/* Quick Actions */}
+      <div>
+        <h2 className="text-sm font-semibold text-text mb-3">Quick Actions</h2>
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <QuickAction href="/create" icon={PenLine} label="New Assessment" description="Generate with AI" />
+          <QuickAction href="/question-bank" icon={BookOpen} label="Question Bank" description="Coming soon" disabled />
+          <QuickAction href="/materials" icon={Upload} label="Study Materials" description="Coming soon" disabled />
+          <QuickAction href="/templates" icon={LayoutTemplate} label="Templates" description="Coming soon" disabled />
+        </div>
+      </div>
+
+      {/* Recent Assessments */}
+      <div>
+        <div className="flex items-center justify-between mb-3">
+          <h2 className="text-sm font-semibold text-text">Recent Assessments</h2>
+          {recent && recent.length > 0 && (
+            <Link href="/assessments" className="text-xs text-primary font-medium hover:underline flex items-center gap-1">
+              View all <ArrowRight size={12} />
+            </Link>
+          )}
+        </div>
+
+        {!recent || recent.length === 0 ? (
+          <div className="card p-10 text-center">
+            <div className="w-12 h-12 rounded-xl bg-bg flex items-center justify-center mx-auto mb-3">
+              <FileText size={22} className="text-text-muted" />
+            </div>
+            <p className="text-sm font-medium text-text mb-1">No assessments yet</p>
+            <p className="text-xs text-text-muted mb-4">Create your first AI-powered assessment</p>
+            <Link href="/create" className="btn-primary inline-flex items-center gap-2">
+              <Plus size={16} /> Create Assessment
+            </Link>
+          </div>
+        ) : (
+          <div className="card divide-y divide-border">
+            {recent.map((a) => {
+              const status = STATUS_MAP[a.status] ?? STATUS_MAP.pending;
+              return (
+                <Link
+                  key={a.id}
+                  href={`/result/${a.id}`}
+                  className="flex items-center gap-4 px-4 py-3.5 hover:bg-surface-hover transition-colors first:rounded-t-xl last:rounded-b-xl"
+                >
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-medium text-text truncate">{a.subject}</p>
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-text-muted mt-0.5">
+                      {a.gradeLevel && <span>{a.gradeLevel}</span>}
+                      <span>{a.totalQuestions}Q · {a.totalMarks}M</span>
+                      <span>Due {formatDate(a.dueDate)}</span>
+                    </div>
                   </div>
-                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-gray-500">
-                    <span className="flex items-center gap-1">
-                      <CalendarDays size={14} /> Due {formatDate(a.dueDate)}
-                    </span>
-                    <span>
-                      {a.totalQuestions} questions · {a.totalMarks} marks
-                    </span>
-                    {a.referenceFileName && (
-                      <span className="flex items-center gap-1 truncate max-w-[200px]">
-                        <Paperclip size={14} /> {a.referenceFileName}
-                      </span>
-                    )}
-                    <span>Created {formatDate(a.createdAt)}</span>
-                  </div>
-                </div>
-                <span className={`shrink-0 text-xs font-medium px-2.5 py-1 rounded-full ${status.className}`}>{status.label}</span>
-                <ChevronRight size={18} className="shrink-0 text-gray-300" />
-              </Link>
-              <button
-                onClick={() => handleDelete(a.id, a.subject)}
-                disabled={deleting === a.id}
-                aria-label={`Delete ${a.subject}`}
-                className="absolute top-3 right-3 p-2 rounded-full text-gray-300 hover:text-red-500 hover:bg-red-50 transition opacity-0 group-hover:opacity-100 focus:opacity-100 disabled:opacity-50"
-              >
-                {deleting === a.id ? <Loader2 size={16} className="animate-spin" /> : <Trash2 size={16} />}
-              </button>
-            </li>
-          );
-        })}
-      </ul>
+                  <span className={`badge ${status.className}`}>{status.label}</span>
+                </Link>
+              );
+            })}
+          </div>
+        )}
+      </div>
     </div>
   );
+}
+
+function StatCard({ icon: Icon, label, value, color, bg }: { icon: React.ElementType; label: string; value: number; color: string; bg: string }) {
+  return (
+    <div className="stat-card">
+      <div className={`w-9 h-9 rounded-lg ${bg} flex items-center justify-center mb-2`}>
+        <Icon size={18} className={color} />
+      </div>
+      <span className="text-2xl font-semibold text-text">{value}</span>
+      <span className="text-xs text-text-muted">{label}</span>
+    </div>
+  );
+}
+
+function QuickAction({ href, icon: Icon, label, description, disabled }: { href: string; icon: React.ElementType; label: string; description: string; disabled?: boolean }) {
+  const inner = (
+    <div className={`card p-4 flex items-start gap-3 transition-colors ${disabled ? "opacity-50 cursor-default" : "hover:border-primary/30 hover:bg-surface-hover cursor-pointer"}`}>
+      <div className="w-9 h-9 rounded-lg bg-primary-light flex items-center justify-center shrink-0">
+        <Icon size={16} className="text-primary" />
+      </div>
+      <div>
+        <p className="text-sm font-medium text-text">{label}</p>
+        <p className="text-xs text-text-muted">{description}</p>
+      </div>
+    </div>
+  );
+  if (disabled) return inner;
+  return <Link href={href}>{inner}</Link>;
 }

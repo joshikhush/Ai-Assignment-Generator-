@@ -120,6 +120,32 @@ export const deleteAssignment = async (req: Request, res: Response): Promise<voi
   }
 };
 
+/** GET /api/assignments/stats — aggregate counts for the dashboard. */
+export const getAssignmentStats = async (_req: Request, res: Response): Promise<void> => {
+  try {
+    const [total, completed, failed, pending, processing] = await Promise.all([
+      Assignment.countDocuments({}),
+      Assignment.countDocuments({ status: 'completed' }),
+      Assignment.countDocuments({ status: 'failed' }),
+      Assignment.countDocuments({ status: 'pending' }),
+      Assignment.countDocuments({ status: 'processing' }),
+    ]);
+
+    const upcoming = await Assignment.countDocuments({
+      dueDate: { $gte: new Date().toISOString().slice(0, 10) },
+      status: { $in: ['completed', 'pending', 'processing'] },
+    });
+
+    res.status(200).json({
+      success: true,
+      stats: { total, completed, failed, pending, processing, upcoming, drafts: pending + processing },
+    });
+  } catch (error: any) {
+    console.error('Error in getAssignmentStats:', error?.message);
+    res.status(500).json({ success: false, message: 'Internal Server Error' });
+  }
+};
+
 /** GET /api/assignments — newest first, light fields only. */
 export const listAssignments = async (req: Request, res: Response): Promise<void> => {
   const limit = Math.min(Math.max(Number(req.query.limit) || 50, 1), 100);

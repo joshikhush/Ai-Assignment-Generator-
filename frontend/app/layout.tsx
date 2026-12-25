@@ -1,21 +1,16 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Inter } from "next/font/google";
 import "./globals.css";
 import Sidebar from "@/components/Sidebar";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
+const inter = Inter({
+  variable: "--font-inter",
   subsets: ["latin"],
 });
 
 export const metadata: Metadata = {
-  title: "VedaAI - Assignment Creator",
-  description: "AI-powered assessment creator and evaluator",
+  title: "Examora — AI Assessment Platform",
+  description: "Create smarter assessments. Teach better. An AI-powered assessment creation and management platform for teachers and educational institutions.",
 };
 
 export default function RootLayout({
@@ -25,15 +20,10 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
-      <body
-        className={`${geistSans.variable} ${geistMono.variable} antialiased bg-[#f4f5f7]`}
-      >
+      <body className={`${inter.variable} font-sans antialiased bg-bg text-text`}>
         <div className="min-h-screen">
-          {/* Fixed sidebar on md+, top bar + drawer below md */}
           <Sidebar />
-
-          {/* Main content: offset by the sidebar only on md+ screens, and never when printing */}
-          <main className="min-w-0 p-4 sm:p-6 md:ml-[288px] md:p-8 print:m-0 print:p-0">
+          <main className="min-w-0 p-4 sm:p-6 md:ml-[260px] md:p-8 print:m-0 print:p-0">
             {children}
           </main>
         </div>
