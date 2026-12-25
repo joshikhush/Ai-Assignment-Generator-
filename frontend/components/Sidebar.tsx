@@ -6,12 +6,8 @@ import {
   LayoutDashboard,
   PenLine,
   FileText,
-  BookOpen,
-  FolderOpen,
-  LayoutTemplate,
   BarChart3,
   Settings,
-  HelpCircle,
   Menu,
   X,
 } from "lucide-react";
@@ -22,15 +18,11 @@ const NAV_ITEMS = [
   { href: "/", icon: LayoutDashboard, label: "Overview" },
   { href: "/create", icon: PenLine, label: "Create Paper" },
   { href: "/assessments", icon: FileText, label: "My Papers" },
-  { href: "/question-bank", icon: BookOpen, label: "Question Bank", soon: true },
-  { href: "/materials", icon: FolderOpen, label: "Study Materials", soon: true },
-  { href: "/templates", icon: LayoutTemplate, label: "Templates", soon: true },
   { href: "/analytics", icon: BarChart3, label: "Analytics", soon: true },
 ];
 
 const BOTTOM_ITEMS = [
   { href: "/settings", icon: Settings, label: "Settings", soon: true },
-  { href: "/help", icon: HelpCircle, label: "Help & Support", soon: true },
 ];
 
 export default function Sidebar() {
