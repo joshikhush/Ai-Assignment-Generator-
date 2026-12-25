@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { AlertCircle, CalendarDays, ChevronRight, FileText, Loader2, Paperclip, Plus } from "lucide-react";
+import { AlertCircle, CalendarDays, ChevronRight, FileText, Loader2, Paperclip, Plus, Trash2 } from "lucide-react";
 import { API_URL } from "@/lib/api";
 
 interface AssignmentSummary {
@@ -32,6 +32,21 @@ const formatDate = (value: string) => {
 export default function Home() {
   const [assignments, setAssignments] = useState<AssignmentSummary[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState<string | null>(null);
+
+  const handleDelete = async (id: string, subject: string) => {
+    if (!confirm(`Delete "${subject}"? This cannot be undone.`)) return;
+    setDeleting(id);
+    try {
+      const res = await fetch(`${API_URL}/api/assignments/${id}`, { method: "DELETE" });
+      if (!res.ok) throw new Error();
+      setAssignments((prev) => prev?.filter((a) => a.id !== id) ?? null);
+    } catch {
+      alert("Could not delete the assignment. Please try again.");
+    } finally {
+      setDeleting(null);
+    }
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -114,7 +129,7 @@ export default function Home() {
         {assignments.map((a) => {
           const status = STATUS_STYLES[a.status] ?? STATUS_STYLES.pending;
           return (
-            <li key={a.id}>
+            <li key={a.id} className="relative group">
               <Link
                 href={`/result/${a.id}`}
                 className="flex items-center gap-4 bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-gray-100 hover:border-gray-200 hover:shadow transition"
@@ -142,6 +157,14 @@ export default function Home() {
                 <span className={`shrink-0 text-xs font-medium px-2.5 py-1 rounded-full ${status.className}`}>{status.label}</span>
                 <ChevronRight size={18} className="shrink-0 text-gray-300" />
               </Link>
+              <button
+                onClick={() => handleDelete(a.id, a.subject)}
+                disabled={deleting === a.id}
+                aria-label={`Delete ${a.subject}`}
+                className="absolute top-3 right-3 p-2 rounded-full text-gray-300 hover:text-red-500 hover:bg-red-50 transition opacity-0 group-hover:opacity-100 focus:opacity-100 disabled:opacity-50"
+              >
+                {deleting === a.id ? <Loader2 size={16} className="animate-spin" /> : <Trash2 size={16} />}
+              </button>
             </li>
           );
         })}

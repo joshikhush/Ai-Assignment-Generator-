@@ -99,6 +99,27 @@ export const getAssignmentStatus = async (req: Request, res: Response): Promise<
   }
 };
 
+/** DELETE /api/assignments/:id */
+export const deleteAssignment = async (req: Request, res: Response): Promise<void> => {
+  const id = String(req.params.id);
+  if (!mongoose.isValidObjectId(id)) {
+    res.status(404).json({ success: false, message: 'Assignment not found' });
+    return;
+  }
+
+  try {
+    const deleted = await Assignment.findByIdAndDelete(id);
+    if (!deleted) {
+      res.status(404).json({ success: false, message: 'Assignment not found' });
+      return;
+    }
+    res.status(200).json({ success: true, message: 'Assignment deleted' });
+  } catch (error: any) {
+    console.error('Error in deleteAssignment:', error?.message);
+    res.status(500).json({ success: false, message: 'Internal Server Error' });
+  }
+};
+
 /** GET /api/assignments — newest first, light fields only. */
 export const listAssignments = async (req: Request, res: Response): Promise<void> => {
   const limit = Math.min(Math.max(Number(req.query.limit) || 50, 1), 100);

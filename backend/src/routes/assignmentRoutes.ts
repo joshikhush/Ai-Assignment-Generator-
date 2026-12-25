@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { createAssignment, getAssignmentStatus, listAssignments } from '../controllers/assignmentController';
+import { createAssignment, deleteAssignment, getAssignmentStatus, listAssignments } from '../controllers/assignmentController';
 import { handleUpload } from '../lib/upload';
 
 const router = Router();
@@ -12,5 +12,8 @@ router.post('/create', handleUpload, createAssignment);
 
 // GET /api/assignments/:id/status
 router.get('/:id/status', getAssignmentStatus);
+
+// DELETE /api/assignments/:id
+router.delete('/:id', deleteAssignment);
 
 export default router;
