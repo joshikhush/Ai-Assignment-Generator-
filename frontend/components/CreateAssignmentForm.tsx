@@ -76,10 +76,61 @@ export default function CreateAssignmentForm() {
     }
   };
 
+  const summaryPanel = (
+    <div className="rounded-[28px] p-6 text-white" style={{ background: "#1D1B2E" }}>
+      <h3 className="heading text-base font-bold mb-5">Paper summary</h3>
+
+      <div className="space-y-3 mb-5">
+        <div className="flex items-center justify-between">
+          <span className="text-sm text-white/60">Questions</span>
+          <span className="heading text-2xl font-bold text-white">{totalQuestions}</span>
+        </div>
+        <div className="flex items-center justify-between">
+          <span className="text-sm text-white/60">Total marks</span>
+          <span className="heading text-2xl font-bold" style={{ color: "#FFD166" }}>{totalMarks}</span>
+        </div>
+      </div>
+
+      {questionTypes.length > 0 && (
+        <div className="space-y-1.5 mb-5 pt-4 border-t border-white/10">
+          {questionTypes.map((qt) => (
+            <div key={qt.id} className="flex items-center justify-between text-xs">
+              <span className="text-white/50 truncate mr-2">{qt.type}</span>
+              <span className="text-white/70 shrink-0">{qt.count} &times; {qt.marks} = {qt.count * qt.marks}</span>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {subject && (
+        <div className="pt-3 border-t border-white/10 mb-5">
+          <span className="text-xs text-white/40 block mb-0.5">Subject</span>
+          <span className="text-sm text-white/80 truncate block">{subject}</span>
+        </div>
+      )}
+      {dueDate && (
+        <div className="mb-5">
+          <span className="text-xs text-white/40 block mb-0.5">Due date</span>
+          <span className="text-sm font-semibold" style={{ color: "#FFD166" }}>{dueDate}</span>
+        </div>
+      )}
+
+      <button onClick={handleSubmit} disabled={isSubmitting}
+        className="w-full py-3.5 rounded-full font-semibold text-sm flex items-center justify-center gap-2 transition disabled:opacity-50 disabled:cursor-not-allowed text-white"
+        style={{ background: "linear-gradient(135deg, #6E56FF, #FF8A5C)" }}>
+        {isSubmitting ? (
+          <><Loader2 size={16} className="animate-spin" /> Generating...</>
+        ) : (
+          <><Sparkles size={16} /> Generate paper</>
+        )}
+      </button>
+    </div>
+  );
+
   return (
-    <div className="max-w-5xl mx-auto pb-8">
+    <div className="max-w-6xl mx-auto pb-8">
       {/* Header */}
-      <div className="flex items-center gap-3 mb-8">
+      <div className="flex items-center gap-3 mb-6">
         <button onClick={() => router.push("/")} className="p-2.5 rounded-2xl hover:bg-white/60 transition">
           <ArrowLeft size={18} />
         </button>
@@ -89,43 +140,45 @@ export default function CreateAssignmentForm() {
         </div>
       </div>
 
-      <div className="flex flex-col lg:flex-row gap-6">
+      {/* Grid: form + summary */}
+      <div className="grid grid-cols-1 lg:grid-cols-[1fr_340px] gap-6">
         {/* Left: form sections */}
-        <div className="flex-1 space-y-6">
+        <div className="min-w-0 space-y-5">
           {/* 1. The basics */}
-          <div className="card p-6 sm:p-7">
-            <div className="flex items-center gap-3 mb-5">
-              <span className="w-8 h-8 rounded-xl bg-tile-violet flex items-center justify-center text-xs font-bold text-primary">1</span>
-              <h2 className="heading text-base font-bold text-text">The basics</h2>
+          <div className="card p-7">
+            <div className="flex items-center gap-3 mb-4">
+              <span className="w-7 h-7 rounded-lg bg-tile-violet flex items-center justify-center text-xs font-bold text-primary">1</span>
+              <h2 className="heading text-sm font-bold text-text">The basics</h2>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <div className="sm:col-span-2">
+            <div className="space-y-4">
+              <div>
                 <label htmlFor="subject" className="block text-xs font-medium text-text-secondary mb-1.5">
                   Subject / Topic <span className="text-error">*</span>
                 </label>
                 <input id="subject" type="text" required maxLength={200} value={subject} onChange={(e) => setSubject(e.target.value)}
                   placeholder="e.g. Class 8 Science — Photosynthesis" className="input-field" />
               </div>
-              <div>
-                <label htmlFor="gradeLevel" className="block text-xs font-medium text-text-secondary mb-1.5">Grade / Class</label>
-                <input id="gradeLevel" type="text" maxLength={50} value={gradeLevel} onChange={(e) => setGradeLevel(e.target.value)}
-                  placeholder="e.g. Class 8" className="input-field" />
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label htmlFor="gradeLevel" className="block text-xs font-medium text-text-secondary mb-1.5">Grade / Class</label>
+                  <input id="gradeLevel" type="text" maxLength={50} value={gradeLevel} onChange={(e) => setGradeLevel(e.target.value)}
+                    placeholder="e.g. Class 8" className="input-field" />
+                </div>
+                <div>
+                  <label htmlFor="dueDate" className="block text-xs font-medium text-text-secondary mb-1.5">Due Date <span className="text-error">*</span></label>
+                  <input id="dueDate" type="date" min={new Date().toISOString().slice(0, 10)} value={dueDate}
+                    onChange={(e) => setDueDate(e.target.value)} className="input-field" />
+                </div>
               </div>
-            </div>
-
-            <div className="mt-4">
-              <label htmlFor="dueDate" className="block text-xs font-medium text-text-secondary mb-1.5">Due Date <span className="text-error">*</span></label>
-              <input id="dueDate" type="date" min={new Date().toISOString().slice(0, 10)} value={dueDate}
-                onChange={(e) => setDueDate(e.target.value)} className="input-field max-w-xs" />
             </div>
           </div>
 
           {/* 2. Question mix */}
-          <div className="card p-6 sm:p-7">
-            <div className="flex items-center gap-3 mb-5">
-              <span className="w-8 h-8 rounded-xl bg-tile-mint flex items-center justify-center text-xs font-bold text-success">2</span>
-              <h2 className="heading text-base font-bold text-text">Question mix</h2>
+          <div className="card p-7">
+            <div className="flex items-center gap-3 mb-4">
+              <span className="w-7 h-7 rounded-lg bg-tile-mint flex items-center justify-center text-xs font-bold text-success">2</span>
+              <h2 className="heading text-sm font-bold text-text">Question mix</h2>
             </div>
 
             <div className="space-y-3">
@@ -133,46 +186,48 @@ export default function CreateAssignmentForm() {
                 const tileColor = TYPE_COLORS[i % TYPE_COLORS.length];
                 const initials = TYPE_INITIALS[qt.type] || qt.type.slice(0, 2).toUpperCase();
                 return (
-                  <div key={qt.id} className="flex flex-wrap sm:flex-nowrap items-center gap-3 p-3.5 bg-white rounded-2xl border border-border/50">
-                    <div className={`w-10 h-10 rounded-xl ${tileColor} flex items-center justify-center shrink-0`}>
-                      <span className="text-[10px] font-bold text-text-secondary">{initials}</span>
-                    </div>
-
-                    <select value={qt.type} onChange={(e) => updateQuestionType(qt.id, "type", e.target.value)}
-                      className="flex-1 min-w-0 bg-transparent text-sm font-medium text-text border-0 p-0 focus:ring-0 focus:outline-none cursor-pointer">
-                      <option value="Multiple Choice Questions">Multiple Choice Questions</option>
-                      <option value="Short Questions">Short Questions</option>
-                      <option value="Diagram/Graph-Based Questions">Diagram/Graph-Based</option>
-                      <option value="Numerical Problems">Numerical Problems</option>
-                    </select>
-
-                    <div className="flex items-center gap-3">
-                      <div className="flex items-center gap-1">
-                        <span className="text-[10px] text-text-muted uppercase tracking-wide">Qty</span>
-                        <div className="flex items-center gap-0.5">
-                          <button type="button" onClick={() => updateQuestionType(qt.id, "count", qt.count - 1)}
-                            className="w-9 h-9 rounded-xl bg-primary-light text-primary font-semibold text-sm flex items-center justify-center hover:bg-primary-muted transition">−</button>
-                          <span className="text-sm font-bold w-7 text-center">{qt.count}</span>
-                          <button type="button" onClick={() => updateQuestionType(qt.id, "count", Math.min(qt.count + 1, 50))}
-                            className="w-9 h-9 rounded-xl bg-primary-light text-primary font-semibold text-sm flex items-center justify-center hover:bg-primary-muted transition">+</button>
-                        </div>
+                  <div key={qt.id} className="p-3 bg-white rounded-2xl border border-border/50">
+                    <div className="flex items-center gap-3 flex-wrap">
+                      {/* Line 1: tile + dropdown + remove */}
+                      <div className={`w-9 h-9 rounded-xl ${tileColor} flex items-center justify-center shrink-0`}>
+                        <span className="text-[10px] font-bold text-text-secondary">{initials}</span>
                       </div>
-
-                      <div className="flex items-center gap-1">
-                        <span className="text-[10px] text-text-muted uppercase tracking-wide">Marks</span>
-                        <div className="flex items-center gap-0.5">
-                          <button type="button" onClick={() => updateQuestionType(qt.id, "marks", qt.marks - 1)}
-                            className="w-9 h-9 rounded-xl bg-primary-light text-primary font-semibold text-sm flex items-center justify-center hover:bg-primary-muted transition">−</button>
-                          <span className="text-sm font-bold w-7 text-center">{qt.marks}</span>
-                          <button type="button" onClick={() => updateQuestionType(qt.id, "marks", Math.min(qt.marks + 1, 20))}
-                            className="w-9 h-9 rounded-xl bg-primary-light text-primary font-semibold text-sm flex items-center justify-center hover:bg-primary-muted transition">+</button>
-                        </div>
-                      </div>
-
+                      <select value={qt.type} onChange={(e) => updateQuestionType(qt.id, "type", e.target.value)}
+                        className="flex-1 min-w-[140px] bg-transparent text-sm font-medium text-text border-0 p-0 focus:ring-0 focus:outline-none cursor-pointer">
+                        <option value="Multiple Choice Questions">Multiple Choice Questions</option>
+                        <option value="Short Questions">Short Questions</option>
+                        <option value="Diagram/Graph-Based Questions">Diagram/Graph-Based</option>
+                        <option value="Numerical Problems">Numerical Problems</option>
+                      </select>
                       <button type="button" onClick={() => removeQuestionType(qt.id)} aria-label="Remove"
-                        className="p-2 text-text-muted hover:text-error rounded-xl hover:bg-error-light transition">
+                        className="p-1.5 text-text-muted hover:text-error rounded-xl hover:bg-error-light transition ml-auto">
                         <X size={14} />
                       </button>
+
+                      {/* Line 2 (or same line on wide): steppers */}
+                      <div className="flex items-center gap-4 w-full sm:w-auto sm:ml-auto">
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-[13px] text-text-muted">Questions</span>
+                          <div className="flex items-center gap-0.5">
+                            <button type="button" onClick={() => updateQuestionType(qt.id, "count", qt.count - 1)}
+                              className="w-8 h-8 rounded-xl bg-primary-light text-primary font-semibold text-sm flex items-center justify-center hover:bg-primary-muted transition">−</button>
+                            <span className="text-sm font-bold w-6 text-center">{qt.count}</span>
+                            <button type="button" onClick={() => updateQuestionType(qt.id, "count", Math.min(qt.count + 1, 50))}
+                              className="w-8 h-8 rounded-xl bg-primary-light text-primary font-semibold text-sm flex items-center justify-center hover:bg-primary-muted transition">+</button>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-[13px] text-text-muted">Marks</span>
+                          <div className="flex items-center gap-0.5">
+                            <button type="button" onClick={() => updateQuestionType(qt.id, "marks", qt.marks - 1)}
+                              className="w-8 h-8 rounded-xl bg-primary-light text-primary font-semibold text-sm flex items-center justify-center hover:bg-primary-muted transition">−</button>
+                            <span className="text-sm font-bold w-6 text-center">{qt.marks}</span>
+                            <button type="button" onClick={() => updateQuestionType(qt.id, "marks", Math.min(qt.marks + 1, 20))}
+                              className="w-8 h-8 rounded-xl bg-primary-light text-primary font-semibold text-sm flex items-center justify-center hover:bg-primary-muted transition">+</button>
+                          </div>
+                        </div>
+                      </div>
                     </div>
                   </div>
                 );
@@ -185,14 +240,14 @@ export default function CreateAssignmentForm() {
           </div>
 
           {/* 3. Extra help */}
-          <div className="card p-6 sm:p-7">
-            <div className="flex items-center gap-3 mb-5">
-              <span className="w-8 h-8 rounded-xl bg-tile-peach flex items-center justify-center text-xs font-bold text-accent-peach">3</span>
-              <h2 className="heading text-base font-bold text-text">Extra help <span className="text-text-muted font-normal text-sm">(optional)</span></h2>
+          <div className="card p-7">
+            <div className="flex items-center gap-3 mb-4">
+              <span className="w-7 h-7 rounded-lg bg-tile-peach flex items-center justify-center text-xs font-bold text-accent-peach">3</span>
+              <h2 className="heading text-sm font-bold text-text">Extra help <span className="text-text-muted font-normal text-xs">(optional)</span></h2>
             </div>
 
             <textarea value={additionalInfo} onChange={(e) => setAdditionalInfo(e.target.value)}
-              className="input-field min-h-[80px] resize-y !rounded-2xl !h-auto"
+              className="input-field !rounded-2xl !h-auto min-h-[72px] resize-y mb-4"
               placeholder="e.g. Focus on application-based questions, 3-hour exam duration..." />
 
             <input ref={fileInputRef} id="reference-file" type="file"
@@ -200,13 +255,13 @@ export default function CreateAssignmentForm() {
               className="sr-only" onChange={(e) => pickFile(e.target.files?.[0])} />
 
             {file ? (
-              <div className="mt-4 flex items-center gap-3 p-4 bg-white rounded-2xl border border-border/50">
-                <FileText size={18} className="text-primary shrink-0" />
+              <div className="flex items-center gap-3 p-3 bg-white rounded-2xl border border-border/50">
+                <FileText size={16} className="text-primary shrink-0" />
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-semibold text-text truncate">{file.name}</p>
                   <p className="text-xs text-text-muted">{formatSize(file.size)}</p>
                 </div>
-                <button type="button" onClick={clearFile} className="p-2 text-text-muted hover:text-error rounded-xl transition">
+                <button type="button" onClick={clearFile} className="p-1.5 text-text-muted hover:text-error rounded-xl transition">
                   <X size={14} />
                 </button>
               </div>
@@ -215,11 +270,14 @@ export default function CreateAssignmentForm() {
                 onDragOver={(e) => { e.preventDefault(); setIsDragging(true); }}
                 onDragLeave={() => setIsDragging(false)}
                 onDrop={(e) => { e.preventDefault(); setIsDragging(false); pickFile(e.dataTransfer.files?.[0]); }}
-                className={`mt-4 border-2 border-dashed rounded-2xl p-8 flex flex-col items-center text-center cursor-pointer transition
-                  ${isDragging ? "border-primary bg-primary-light" : "border-border hover:border-primary/40 hover:bg-white/60"}`}>
-                <UploadCloud className="text-text-muted mb-2" size={28} />
-                <p className="text-sm text-text-secondary mb-1">Drop a file here or click to browse</p>
-                <p className="text-xs text-text-muted">PDF, TXT, JPEG, PNG, WEBP &middot; up to 10 MB</p>
+                className={`flex items-center gap-4 p-4 border border-dashed rounded-2xl cursor-pointer transition
+                  ${isDragging ? "border-primary bg-primary-light" : "border-border hover:border-primary/40"}`}>
+                <UploadCloud className="text-text-muted shrink-0" size={20} />
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm text-text-secondary">Add a chapter or notes</p>
+                  <p className="text-xs text-text-muted">PDF, TXT, image, up to 10 MB</p>
+                </div>
+                <span className="text-xs font-semibold text-primary shrink-0">Browse</span>
               </label>
             )}
           </div>
@@ -246,44 +304,16 @@ export default function CreateAssignmentForm() {
         </div>
 
         {/* Right: summary panel (desktop) */}
-        <div className="hidden lg:block w-72 shrink-0">
-          <div className="sticky top-6 rounded-[28px] p-6 text-white" style={{ background: "#1D1B2E" }}>
-            <h3 className="heading text-base font-bold mb-6">Paper summary</h3>
-
-            <div className="space-y-4 mb-8">
-              <div className="flex items-center justify-between">
-                <span className="text-sm text-white/60">Questions</span>
-                <span className="heading text-2xl font-bold" style={{ color: "#FFD166" }}>{totalQuestions}</span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-sm text-white/60">Total marks</span>
-                <span className="heading text-2xl font-bold" style={{ color: "#FFD166" }}>{totalMarks}</span>
-              </div>
-              {subject && (
-                <div className="pt-3 border-t border-white/10">
-                  <span className="text-xs text-white/40 block mb-1">Subject</span>
-                  <span className="text-sm text-white/80 truncate block">{subject}</span>
-                </div>
-              )}
-              {dueDate && (
-                <div>
-                  <span className="text-xs text-white/40 block mb-1">Due date</span>
-                  <span className="text-sm font-semibold" style={{ color: "#FFD166" }}>{dueDate}</span>
-                </div>
-              )}
-            </div>
-
-            <button onClick={handleSubmit} disabled={isSubmitting}
-              className="w-full py-3.5 rounded-full font-semibold text-sm flex items-center justify-center gap-2 transition disabled:opacity-50 disabled:cursor-not-allowed"
-              style={{ background: "linear-gradient(135deg, #6E56FF, #FF8A5C)" }}>
-              {isSubmitting ? (
-                <><Loader2 size={16} className="animate-spin" /> Generating...</>
-              ) : (
-                <><Sparkles size={16} /> Generate paper</>
-              )}
-            </button>
+        <div className="hidden lg:block">
+          <div className="sticky top-6">
+            {summaryPanel}
           </div>
         </div>
+      </div>
+
+      {/* Mobile summary (below form) */}
+      <div className="lg:hidden mt-6">
+        {summaryPanel}
       </div>
     </div>
   );

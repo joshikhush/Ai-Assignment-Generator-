@@ -87,22 +87,19 @@ export default function Sidebar() {
           </button>
         </div>
 
-        {/* Main nav */}
-        <nav className="flex-1 overflow-y-auto py-2 px-3 space-y-1">
+        {/* Nav — no inner scroll, all items visible */}
+        <nav className="flex-1 py-2 px-3 flex flex-col gap-0.5">
           {NAV_ITEMS.map((item) => (
             <NavItem key={item.href} {...item} active={isActive(item.href)}
               badge={item.href === "/assessments" ? count : undefined} />
           ))}
-        </nav>
-
-        {/* Bottom section */}
-        <div className="border-t border-white/60 py-3 px-3 space-y-1">
+          <div className="flex-1" />
           {BOTTOM_ITEMS.map((item) => (
             <NavItem key={item.href} {...item} active={isActive(item.href)} />
           ))}
 
           {/* School card */}
-          <div className="mt-3 flex items-center gap-3 p-3 rounded-2xl bg-tile-peach/50">
+          <div className="mt-2 flex items-center gap-3 p-3 rounded-2xl bg-tile-peach/50">
             <div className="w-10 h-10 rounded-xl bg-accent-peach/20 flex items-center justify-center shrink-0">
               <span className="text-sm font-bold text-accent-peach">
                 {SCHOOL_NAME.split(" ").map(w => w[0]).join("").slice(0, 2)}
@@ -113,7 +110,7 @@ export default function Sidebar() {
               <p className="text-[11px] text-text-muted truncate">{SCHOOL_LOCATION}</p>
             </div>
           </div>
-        </div>
+        </nav>
       </aside>
     </>
   );
@@ -152,7 +149,7 @@ function NavItem({
     </>
   );
 
-  const className = `group flex items-center gap-3 px-4 h-12 rounded-[14px] text-[13px] font-medium transition-all
+  const className = `group flex items-center gap-3 px-4 h-11 rounded-[14px] text-[13px] font-medium transition-all
     ${active ? "bg-white text-text shadow-sm shadow-primary/5" : "text-text-secondary hover:bg-white/50 hover:text-text"}
     ${soon ? "opacity-50 cursor-default" : ""}`;
 
