@@ -10,7 +10,6 @@ import {
   Plus,
   Search,
   Trash2,
-  Copy,
   LayoutGrid,
   List,
 } from "lucide-react";
@@ -29,9 +28,9 @@ interface AssignmentSummary {
 }
 
 const STATUS_MAP: Record<string, { label: string; className: string }> = {
-  pending: { label: "Queued", className: "bg-warning-light text-amber-700" },
+  pending: { label: "Queued", className: "bg-tile-peach text-warning" },
   processing: { label: "Generating", className: "bg-primary-light text-primary" },
-  completed: { label: "Ready", className: "bg-success-light text-emerald-700" },
+  completed: { label: "Ready", className: "bg-success-light text-success" },
   failed: { label: "Failed", className: "bg-error-light text-error" },
 };
 
@@ -39,6 +38,10 @@ const formatDate = (value: string) => {
   const d = /^\d{4}-\d{2}-\d{2}$/.test(value) ? new Date(`${value}T00:00:00`) : new Date(value);
   return Number.isNaN(d.getTime()) ? value : d.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
 };
+
+const getInitials = (s: string) => s.split(/\s+/).map(w => w[0]).join("").slice(0, 2).toUpperCase();
+
+const TILE_COLORS = ["bg-tile-violet", "bg-tile-mint", "bg-tile-peach", "bg-tile-sky"] as const;
 
 type SortKey = "newest" | "oldest" | "due";
 type StatusFilter = "all" | "completed" | "pending" | "processing" | "failed";
@@ -118,29 +121,24 @@ export default function AssessmentsPage() {
   }
 
   return (
-    <div className="max-w-6xl mx-auto">
+    <div className="max-w-6xl mx-auto pb-8">
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
         <div>
-          <h1 className="text-xl font-semibold text-text">My Assessments</h1>
+          <h1 className="heading text-2xl font-bold text-text">My Papers</h1>
           <p className="text-sm text-text-muted">{assignments.length} assessment{assignments.length !== 1 ? "s" : ""}</p>
         </div>
         <Link href="/create" className="btn-primary inline-flex items-center gap-2">
-          <Plus size={16} /> New Assessment
+          <Plus size={16} /> New Paper
         </Link>
       </div>
 
       {/* Toolbar */}
       <div className="flex flex-wrap items-center gap-3 mb-5">
         <div className="relative flex-1 min-w-[200px] max-w-sm">
-          <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-text-muted" />
-          <input
-            type="text"
-            placeholder="Search assessments..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="input-field pl-9"
-          />
+          <Search size={16} className="absolute left-4 top-1/2 -translate-y-1/2 text-text-muted" />
+          <input type="text" placeholder="Search assessments..." value={search}
+            onChange={(e) => setSearch(e.target.value)} className="input-field pl-10" />
         </div>
         <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value as StatusFilter)} className="input-field w-auto">
           <option value="all">All Status</option>
@@ -154,11 +152,13 @@ export default function AssessmentsPage() {
           <option value="oldest">Oldest first</option>
           <option value="due">By due date</option>
         </select>
-        <div className="hidden sm:flex border border-border rounded-lg overflow-hidden">
-          <button onClick={() => setView("list")} className={`p-2 ${view === "list" ? "bg-primary-light text-primary" : "text-text-muted hover:bg-surface-hover"}`}>
+        <div className="hidden sm:flex rounded-2xl overflow-hidden border border-border bg-white/60">
+          <button onClick={() => setView("list")}
+            className={`p-2.5 ${view === "list" ? "bg-white text-primary shadow-sm" : "text-text-muted hover:bg-white/80"}`}>
             <List size={16} />
           </button>
-          <button onClick={() => setView("grid")} className={`p-2 ${view === "grid" ? "bg-primary-light text-primary" : "text-text-muted hover:bg-surface-hover"}`}>
+          <button onClick={() => setView("grid")}
+            className={`p-2.5 ${view === "grid" ? "bg-white text-primary shadow-sm" : "text-text-muted hover:bg-white/80"}`}>
             <LayoutGrid size={16} />
           </button>
         </div>
@@ -167,18 +167,18 @@ export default function AssessmentsPage() {
       {/* Empty state */}
       {filtered && filtered.length === 0 && (
         <div className="card p-12 text-center">
-          <div className="w-14 h-14 rounded-xl bg-bg flex items-center justify-center mx-auto mb-4">
-            <FileText size={24} className="text-text-muted" />
+          <div className="w-14 h-14 rounded-2xl bg-tile-violet flex items-center justify-center mx-auto mb-4">
+            <FileText size={24} className="text-primary" />
           </div>
-          <p className="text-sm font-medium text-text mb-1">
+          <p className="heading text-base font-bold text-text mb-1">
             {search || statusFilter !== "all" ? "No assessments match your filters" : "No assessments yet"}
           </p>
-          <p className="text-xs text-text-muted mb-5">
+          <p className="text-sm text-text-muted mb-5">
             {search || statusFilter !== "all" ? "Try adjusting your search or filters" : "Create your first AI-powered assessment"}
           </p>
           {!search && statusFilter === "all" && (
             <Link href="/create" className="btn-primary inline-flex items-center gap-2">
-              <Plus size={16} /> Create Assessment
+              <Plus size={16} /> Create Paper
             </Link>
           )}
         </div>
@@ -186,28 +186,28 @@ export default function AssessmentsPage() {
 
       {/* List view */}
       {filtered && filtered.length > 0 && view === "list" && (
-        <div className="card divide-y divide-border">
+        <div className="card p-2">
           {filtered.map((a) => {
             const status = STATUS_MAP[a.status] ?? STATUS_MAP.pending;
+            const tileColor = TILE_COLORS[Math.abs(a.subject.charCodeAt(0)) % 4];
             return (
-              <div key={a.id} className="group flex items-center gap-4 px-4 py-3.5 hover:bg-surface-hover transition-colors first:rounded-t-xl last:rounded-b-xl">
+              <div key={a.id} className="group flex items-center gap-4 px-4 py-3.5 rounded-2xl hover:bg-white/60 transition-colors">
+                <div className={`w-11 h-11 rounded-2xl ${tileColor} flex items-center justify-center shrink-0`}>
+                  <span className="text-xs font-bold text-text-secondary">{getInitials(a.subject)}</span>
+                </div>
                 <Link href={`/result/${a.id}`} className="min-w-0 flex-1">
-                  <p className="text-sm font-medium text-text truncate">{a.subject}</p>
+                  <p className="text-sm font-semibold text-text truncate">{a.subject}</p>
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-text-muted mt-0.5">
                     {a.gradeLevel && <span>{a.gradeLevel}</span>}
                     <span className="flex items-center gap-1"><CalendarDays size={12} /> Due {formatDate(a.dueDate)}</span>
-                    <span>{a.totalQuestions}Q · {a.totalMarks}M</span>
+                    <span>{a.totalQuestions}Q &middot; {a.totalMarks}M</span>
                     {a.referenceFileName && <span className="flex items-center gap-1 truncate max-w-[160px]"><Paperclip size={12} /> {a.referenceFileName}</span>}
                   </div>
                 </Link>
                 <span className={`badge ${status.className} shrink-0`}>{status.label}</span>
                 <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                  <button
-                    onClick={() => handleDelete(a.id, a.subject)}
-                    disabled={deleting === a.id}
-                    title="Delete"
-                    className="p-1.5 rounded-md text-text-muted hover:text-error hover:bg-error-light transition-colors disabled:opacity-40"
-                  >
+                  <button onClick={() => handleDelete(a.id, a.subject)} disabled={deleting === a.id} title="Delete"
+                    className="p-2 rounded-xl text-text-muted hover:text-error hover:bg-error-light transition-colors disabled:opacity-40">
                     {deleting === a.id ? <Loader2 size={14} className="animate-spin" /> : <Trash2 size={14} />}
                   </button>
                 </div>
@@ -222,26 +222,25 @@ export default function AssessmentsPage() {
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {filtered.map((a) => {
             const status = STATUS_MAP[a.status] ?? STATUS_MAP.pending;
+            const tileColor = TILE_COLORS[Math.abs(a.subject.charCodeAt(0)) % 4];
             return (
-              <div key={a.id} className="card p-4 group relative hover:border-primary/20 transition-colors">
+              <div key={a.id} className="card card-hover p-5 group relative">
                 <Link href={`/result/${a.id}`} className="block">
-                  <div className="flex items-center justify-between mb-3">
+                  <div className="flex items-center justify-between mb-4">
+                    <div className={`w-11 h-11 rounded-2xl ${tileColor} flex items-center justify-center`}>
+                      <span className="text-xs font-bold text-text-secondary">{getInitials(a.subject)}</span>
+                    </div>
                     <span className={`badge ${status.className}`}>{status.label}</span>
-                    <span className="text-xs text-text-muted">{formatDate(a.createdAt)}</span>
                   </div>
-                  <h3 className="text-sm font-medium text-text truncate mb-1">{a.subject}</h3>
+                  <h3 className="text-sm font-semibold text-text truncate mb-1">{a.subject}</h3>
                   <div className="flex flex-wrap gap-x-3 text-xs text-text-muted">
                     {a.gradeLevel && <span>{a.gradeLevel}</span>}
-                    <span>{a.totalQuestions}Q · {a.totalMarks}M</span>
+                    <span>{a.totalQuestions}Q &middot; {a.totalMarks}M</span>
                     <span>Due {formatDate(a.dueDate)}</span>
                   </div>
                 </Link>
-                <button
-                  onClick={() => handleDelete(a.id, a.subject)}
-                  disabled={deleting === a.id}
-                  title="Delete"
-                  className="absolute top-3 right-3 p-1.5 rounded-md text-text-muted hover:text-error hover:bg-error-light transition opacity-0 group-hover:opacity-100 disabled:opacity-40"
-                >
+                <button onClick={() => handleDelete(a.id, a.subject)} disabled={deleting === a.id} title="Delete"
+                  className="absolute top-4 right-4 p-2 rounded-xl text-text-muted hover:text-error hover:bg-error-light transition opacity-0 group-hover:opacity-100 disabled:opacity-40">
                   {deleting === a.id ? <Loader2 size={14} className="animate-spin" /> : <Trash2 size={14} />}
                 </button>
               </div>
