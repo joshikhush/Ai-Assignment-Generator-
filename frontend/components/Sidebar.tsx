@@ -14,15 +14,14 @@ import {
   HelpCircle,
   Menu,
   X,
-  ChevronLeft,
 } from "lucide-react";
 import { API_URL } from "@/lib/api";
 import { APP_NAME, SCHOOL_NAME, SCHOOL_LOCATION } from "@/lib/config";
 
 const NAV_ITEMS = [
   { href: "/", icon: LayoutDashboard, label: "Overview" },
-  { href: "/create", icon: PenLine, label: "Create Assessment" },
-  { href: "/assessments", icon: FileText, label: "My Assessments" },
+  { href: "/create", icon: PenLine, label: "Create Paper" },
+  { href: "/assessments", icon: FileText, label: "My Papers" },
   { href: "/question-bank", icon: BookOpen, label: "Question Bank", soon: true },
   { href: "/materials", icon: FolderOpen, label: "Study Materials", soon: true },
   { href: "/templates", icon: LayoutTemplate, label: "Templates", soon: true },
@@ -37,7 +36,6 @@ const BOTTOM_ITEMS = [
 export default function Sidebar() {
   const pathname = usePathname();
   const [openOnPath, setOpenOnPath] = useState<string | null>(null);
-  const [collapsed, setCollapsed] = useState(false);
   const [count, setCount] = useState<number | null>(null);
   const open = openOnPath === pathname;
   const setOpen = (value: boolean) => setOpenOnPath(value ? pathname : null);
@@ -61,104 +59,103 @@ export default function Sidebar() {
   return (
     <>
       {/* Mobile top bar */}
-      <header className="md:hidden print:hidden sticky top-0 z-30 flex items-center justify-between bg-surface/90 backdrop-blur border-b border-border px-4 py-3">
-        <Logo />
-        <button onClick={() => setOpen(true)} aria-label="Open menu" className="p-2 rounded-lg hover:bg-surface-hover transition">
+      <header className="md:hidden print:hidden fixed top-0 left-0 right-0 z-30 flex items-center justify-between px-4 py-3"
+        style={{ background: "rgba(246,244,241,0.8)", backdropFilter: "blur(16px)", WebkitBackdropFilter: "blur(16px)" }}>
+        <LogoFull />
+        <button onClick={() => setOpen(true)} aria-label="Open menu"
+          className="p-2 rounded-xl hover:bg-white/60 transition">
           <Menu size={20} />
         </button>
       </header>
+      {/* Mobile spacer */}
+      <div className="h-14 md:hidden print:hidden" />
 
       {/* Mobile backdrop */}
       {open && <div className="md:hidden fixed inset-0 z-40 bg-black/20 backdrop-blur-sm" onClick={() => setOpen(false)} />}
 
       <aside
-        className={`print:hidden fixed z-50 top-0 left-0 h-full bg-surface border-r border-border flex flex-col transition-all duration-200
-          ${open ? "translate-x-0 w-[260px]" : "-translate-x-full w-[260px]"}
-          md:translate-x-0 md:top-0 md:h-screen
-          ${collapsed ? "md:w-[68px]" : "md:w-[260px]"}`}
+        className={`print:hidden fixed z-50 top-4 left-4 bottom-4 glass flex flex-col transition-all duration-200 w-[280px]
+          ${open ? "translate-x-0" : "-translate-x-[320px]"}
+          md:translate-x-0 md:sticky md:top-0 md:h-[calc(100vh-3rem)] md:shrink-0`}
       >
         {/* Header */}
-        <div className="flex items-center justify-between px-4 h-14 border-b border-border shrink-0">
-          {!collapsed && <Logo />}
-          {collapsed && <LogoMark />}
-          <button onClick={() => setOpen(false)} aria-label="Close menu" className="md:hidden p-1.5 rounded-lg hover:bg-surface-hover">
+        <div className="flex items-center justify-between px-5 pt-6 pb-4">
+          <LogoFull />
+          <button onClick={() => setOpen(false)} aria-label="Close menu"
+            className="md:hidden p-1.5 rounded-xl hover:bg-white/60">
             <X size={18} />
-          </button>
-          <button onClick={() => setCollapsed(!collapsed)} className="hidden md:flex p-1.5 rounded-lg hover:bg-surface-hover text-text-muted">
-            <ChevronLeft size={16} className={`transition-transform ${collapsed ? "rotate-180" : ""}`} />
           </button>
         </div>
 
         {/* Main nav */}
-        <nav className="flex-1 overflow-y-auto py-3 px-2.5 space-y-0.5">
+        <nav className="flex-1 overflow-y-auto py-2 px-3 space-y-1">
           {NAV_ITEMS.map((item) => (
-            <NavItem key={item.href} {...item} active={isActive(item.href)} collapsed={collapsed} badge={item.href === "/assessments" ? count : undefined} />
+            <NavItem key={item.href} {...item} active={isActive(item.href)}
+              badge={item.href === "/assessments" ? count : undefined} />
           ))}
         </nav>
 
         {/* Bottom section */}
-        <div className="border-t border-border py-3 px-2.5 space-y-0.5">
+        <div className="border-t border-white/60 py-3 px-3 space-y-1">
           {BOTTOM_ITEMS.map((item) => (
-            <NavItem key={item.href} {...item} active={isActive(item.href)} collapsed={collapsed} />
+            <NavItem key={item.href} {...item} active={isActive(item.href)} />
           ))}
 
           {/* School card */}
-          {!collapsed && (
-            <div className="mt-3 p-3 bg-bg rounded-lg">
-              <p className="text-xs font-semibold text-text truncate">{SCHOOL_NAME}</p>
-              <p className="text-xs text-text-muted truncate">{SCHOOL_LOCATION}</p>
+          <div className="mt-3 flex items-center gap-3 p-3 rounded-2xl bg-tile-peach/50">
+            <div className="w-10 h-10 rounded-xl bg-accent-peach/20 flex items-center justify-center shrink-0">
+              <span className="text-sm font-bold text-accent-peach">
+                {SCHOOL_NAME.split(" ").map(w => w[0]).join("").slice(0, 2)}
+              </span>
             </div>
-          )}
+            <div className="min-w-0">
+              <p className="text-xs font-semibold text-text truncate">{SCHOOL_NAME}</p>
+              <p className="text-[11px] text-text-muted truncate">{SCHOOL_LOCATION}</p>
+            </div>
+          </div>
         </div>
       </aside>
     </>
   );
 }
 
-function Logo() {
+function LogoFull() {
   return (
-    <Link href="/" className="flex items-center gap-2.5">
-      <LogoMark />
-      <span className="font-semibold text-base tracking-tight text-text">{APP_NAME}</span>
+    <Link href="/" className="flex items-center gap-3">
+      <div className="w-12 h-12 rounded-[15px] flex items-center justify-center shrink-0"
+        style={{ background: "linear-gradient(135deg, #6E56FF, #FF8A5C)" }}>
+        <svg width="22" height="22" viewBox="0 0 22 22" fill="none">
+          <path d="M4 4h14v3H4V4zm0 5.5h10v3H4V9.5zm0 5.5h14v3H4V15z" fill="white" />
+        </svg>
+      </div>
+      <div>
+        <span className="heading text-[22px] font-extrabold tracking-tight text-text block leading-tight">{APP_NAME}</span>
+        <span className="text-[11px] text-text-muted leading-tight">Smart question papers</span>
+      </div>
     </Link>
   );
 }
 
-function LogoMark() {
-  return (
-    <div className="w-7 h-7 rounded-lg bg-primary flex items-center justify-center shrink-0">
-      <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M3 3h10v2H3V3zm0 4h7v2H3V7zm0 4h10v2H3v-2z" fill="white" /></svg>
-    </div>
-  );
-}
-
 function NavItem({
-  href, icon: Icon, label, active, collapsed, badge, soon,
+  href, icon: Icon, label, active, badge, soon,
 }: {
-  href: string; icon: React.ElementType; label: string; active?: boolean; collapsed?: boolean; badge?: number | null; soon?: boolean;
+  href: string; icon: React.ElementType; label: string; active?: boolean; badge?: number | null; soon?: boolean;
 }) {
   const content = (
     <>
       <Icon size={18} className={`shrink-0 ${active ? "text-primary" : "text-text-muted group-hover:text-text-secondary"}`} />
-      {!collapsed && (
-        <>
-          <span className="flex-1 truncate">{label}</span>
-          {soon && <span className="text-[10px] text-text-muted bg-bg px-1.5 py-0.5 rounded">Soon</span>}
-          {typeof badge === "number" && badge > 0 && (
-            <span className="text-[10px] font-semibold text-white bg-primary px-1.5 py-0.5 rounded-full min-w-[20px] text-center">{badge}</span>
-          )}
-        </>
+      <span className="flex-1 truncate">{label}</span>
+      {soon && <span className="text-[10px] text-text-muted">Soon</span>}
+      {typeof badge === "number" && badge > 0 && (
+        <span className="text-[10px] font-bold text-white bg-primary px-2 py-0.5 rounded-full min-w-[22px] text-center">{badge}</span>
       )}
     </>
   );
 
-  const className = `group flex items-center gap-3 px-3 py-2 rounded-lg text-[13px] font-medium transition-colors
-    ${active ? "bg-primary-light text-primary" : "text-text-secondary hover:bg-surface-hover hover:text-text"}
-    ${collapsed ? "justify-center" : ""}`;
+  const className = `group flex items-center gap-3 px-4 h-12 rounded-[14px] text-[13px] font-medium transition-all
+    ${active ? "bg-white text-text shadow-sm shadow-primary/5" : "text-text-secondary hover:bg-white/50 hover:text-text"}
+    ${soon ? "opacity-50 cursor-default" : ""}`;
 
-  if (soon) {
-    return <div className={`${className} opacity-60 cursor-default`} title={`${label} — Coming soon`}>{content}</div>;
-  }
-
+  if (soon) return <div className={className} title={`${label} — Coming soon`}>{content}</div>;
   return <Link href={href} className={className}>{content}</Link>;
 }
